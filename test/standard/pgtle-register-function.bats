@@ -1,0 +1,80 @@
+#!/usr/bin/env bats
+
+# Test: pgtle.sh --register-function - pure script-logic unit tests
+#
+# Invokes pgxntool's pgtle.sh directly against a bare scratch directory -- no
+# foundation environment, no `make`, no PostgreSQL. Whether the generated SQL
+# behaves correctly against pg_tle is covered in pgtle-install.bats.
+
+load ../lib/helpers
+load ../lib/assertions
+
+setup_file() {
+  setup_topdir
+  load_test_env "pgtle-register-function"
+}
+
+setup() {
+  load_test_env "pgtle-register-function"
+  export SCRIPT="$PGXNREPO/pgtle.sh"
+  export DEFAULT_NAME="pgxntool_pgtle_register_extension_script"
+
+  export TESTDIR="$BATS_TEST_TMPDIR/testdir"
+  mkdir -p "$TESTDIR/sql"
+  echo "default_version = '1.0'" > "$TESTDIR/vext.control"
+  echo "SELECT 1;" > "$TESTDIR/sql/vext--1.0.sql"
+  echo "SELECT 2;" > "$TESTDIR/sql/vext--0.9.sql"
+  echo "SELECT 3;" > "$TESTDIR/sql/vext--0.9--1.0.sql"
+  cd "$TESTDIR"
+}
+
+@test "pgtle.sh --register-function: default name is used for the create, every call and the drop" {
+  run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
+  assert_success
+  local file=pg_tle/1.5.0+/vext.sql
+
+  # CREATE + 3 calls (2 versions, 1 upgrade) + DROP
+  [ "$(grep -c "pg_temp\.$DEFAULT_NAME(" "$file")" -eq 5 ]
+  grep -q "^CREATE FUNCTION pg_temp\.$DEFAULT_NAME(" "$file"
+  grep -q "^DROP FUNCTION pg_temp\.$DEFAULT_NAME(text, text, text);" "$file"
+}
+
+@test "pgtle.sh --register-function: custom name replaces the default everywhere" {
+  run "$SCRIPT" --extension vext --pgtle-version 1.5.0+ --register-function my_name
+  assert_success
+  local file=pg_tle/1.5.0+/vext.sql
+
+  ! grep -q "$DEFAULT_NAME" "$file"
+  [ "$(grep -c "pg_temp\.my_name(" "$file")" -eq 5 ]
+  grep -q "^CREATE FUNCTION pg_temp\.my_name(" "$file"
+  grep -q "^DROP FUNCTION pg_temp\.my_name(text, text, text);" "$file"
+}
+
+@test "pgtle.sh --register-function: invalid names are rejected" {
+  local name long
+  long=$(printf 'a%.0s' $(seq 64))
+  for name in "My_Name" "1name" "my-name" "my name" "my.name" 'pg_temp.x' "$long"; do
+    rm -rf pg_tle
+    run "$SCRIPT" --extension vext --register-function "$name"
+    assert_failure_with_status 1
+    assert_contains "$output" "Invalid --register-function name"
+    [ ! -e pg_tle ]
+  done
+
+  # 63 characters is the limit and is accepted
+  run "$SCRIPT" --extension vext --register-function "${long:1}"
+  assert_success
+}
+
+@test "pgtle.sh --register-function: missing value is rejected" {
+  run "$SCRIPT" --extension vext --register-function
+  assert_failure_with_status 1
+  assert_contains "$output" "register-function requires a value"
+
+  run "$SCRIPT" --extension vext --register-function ""
+  assert_failure_with_status 1
+  assert_contains "$output" "register-function requires a value"
+  [ ! -e pg_tle ]
+}
+
+# vi: expandtab sw=2 ts=2
