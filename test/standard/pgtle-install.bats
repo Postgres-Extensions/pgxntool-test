@@ -236,7 +236,6 @@ _rereg_register() {
   if [ "${1:-}" = fail ]; then
     assert_failure
   else
-    if [ "$status" -ne 0 ]; then echo "$output" >&2; fi
     assert_success
   fi
 }
@@ -604,7 +603,6 @@ _rereg_assert_script_has() {
   dir=$("$TEST_REPO/pgxntool/pgtle.sh" --get-dir \
     "$(psql -X -tAc "SELECT extversion FROM pg_extension WHERE extname = 'pg_tle';" | tr -d '[:space:]')")
   run psql -X -v ON_ERROR_STOP=1 -f "$dir/pgxntool-test.sql" -f "$dir/pgxntool-test.sql"
-  if [ "$status" -ne 0 ]; then echo "$output" >&2; fi
   assert_success
 }
 
