@@ -191,7 +191,7 @@ setup() {
 # Helpers for the re-registration tests. Registrations live in the shared
 # database and survive between runs, so those tests start with _rereg_start
 # (unregister + save the files they edit) and teardown undoes it. The first
-# test below calls _rereg_unregister directly and cleans up itself.
+# test below uses _rereg_start too.
 _rereg_unregister() {
   psql -X -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";" >/dev/null
   psql -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_tle') THEN PERFORM pgtle.uninstall_extension_if_exists('pgxntool-test'); END IF; END \$\$;" >/dev/null
@@ -221,6 +221,13 @@ teardown() {
     _rereg_restore_files
   fi
 }
+# 0 if the installed pg_tle is at least $1
+_pgtle_at_least() {
+  local ver
+  ver=$(psql -X -tAc "SELECT extversion FROM pg_extension WHERE extname = 'pg_tle';" | tr -d '[:space:]')
+  [ "$(printf '%s\n%s\n' "$ver" "$1" | sort -V | head -1)" = "$1" ]
+}
+
 # Regenerate and register; $1 = "fail" to require failure (output kept in $output).
 _rereg_register() {
   run make pgtle
@@ -243,15 +250,10 @@ _rereg_script_text() {  # script name -> registered SQL text
 @test "pgtle-install: make run-pgtle succeeds when the extension is already registered and created" {
   # pg_tle cannot unregister/re-register an extension that has been created
   # with CREATE EXTENSION, so re-running registration must not try to.
-  if ! ensure_pgtle_extension; then
-    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
-  fi
-
+  # Establish "registered and created" regardless of earlier tests' state.
+  _rereg_start
   run make pgtle
   assert_success
-
-  # Establish "registered and created" regardless of earlier tests' state.
-  _rereg_unregister
   run make run-pgtle
   assert_success
   run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS \"pgxntool-test\";"
@@ -264,9 +266,6 @@ _rereg_script_text() {  # script name -> registered SQL text
     echo "Output:" >&2
     echo "$output" >&2
   fi
-  assert_success
-
-  run psql -X -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";"
   assert_success
 }
 
@@ -371,13 +370,6 @@ _rereg_script_text() {  # script name -> registered SQL text
   _rereg_register fail
   assert_contains "$output" "pgxntool-test is registered with requires"
   assert_contains "$output" "uninstall_extension('pgxntool-test')"
-}
-
-# 0 if the installed pg_tle is at least $1
-_pgtle_at_least() {
-  local ver
-  ver=$(psql -X -tAc "SELECT extversion FROM pg_extension WHERE extname = 'pg_tle';" | tr -d '[:space:]')
-  [ "$(printf '%s\n%s\n' "$ver" "$1" | sort -V | head -1)" = "$1" ]
 }
 
 @test "pgtle-install: a version reachable only through an upgrade path registers its full script" {
