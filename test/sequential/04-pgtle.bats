@@ -120,9 +120,8 @@ _reregister_array_is() {
   _reregister_array_is "ARRAY[]::text[]" PGXNTOOL_PGTLE_REREGISTER_VERSIONS=
 
   # Set in the project's own Makefile, before base.mk is included; needs the export in base.mk
-  printf 'PGXNTOOL_PGTLE_REREGISTER_VERSIONS = from_makefile\ninclude Makefile\n' > reregister-wrapper.mk
-  _reregister_array_is "ARRAY['from_makefile']" -f reregister-wrapper.mk
-  rm -f reregister-wrapper.mk
+  printf 'PGXNTOOL_PGTLE_REREGISTER_VERSIONS = from_makefile\ninclude Makefile\n' > "$BATS_TEST_TMPDIR/reregister-wrapper.mk"
+  _reregister_array_is "ARRAY['from_makefile']" -f "$BATS_TEST_TMPDIR/reregister-wrapper.mk"
 
   _reregister_array_is "ARRAY['stable']"
 }
