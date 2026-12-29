@@ -101,38 +101,30 @@ teardown_file() {
   [ -f "pg_tle/1.5.0+/pgxntool-test.sql" ]
 }
 
-@test "pgtle: PGXNTOOL_PGTLE_REREGISTER_VERSIONS reaches the generated file from env and make command line" {
-  # base.mk exports the variable, so every way of setting it reaches pgtle.sh.
-  local f="pg_tle/1.5.0+/pgxntool-test.sql"
+# $1 = expected array literal; remaining args go to make. The setting under
+# test comes from the caller's environment.
+_reregister_array_is() {
+  local want="$1"
+  shift
+  rm -rf pg_tle
+  run make pgtle "$@"
+  assert_success
+  grep -qF "c_reregister_versions CONSTANT text[] := $want;" pg_tle/1.5.0+/pgxntool-test.sql
+}
 
-  run rm -rf pg_tle
-  assert_success
-  run make pgtle
-  assert_success
-  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['stable'];" "$f"
+@test "pgtle: PGXNTOOL_PGTLE_REREGISTER_VERSIONS reaches the generated file from env, Makefile and make command line" {
+  unset PGXNTOOL_PGTLE_REREGISTER_VERSIONS
+  _reregister_array_is "ARRAY['stable']"
+  PGXNTOOL_PGTLE_REREGISTER_VERSIONS=from_env _reregister_array_is "ARRAY['from_env']"
+  PGXNTOOL_PGTLE_REREGISTER_VERSIONS=from_env _reregister_array_is "ARRAY['a','b']" PGXNTOOL_PGTLE_REREGISTER_VERSIONS="a b"
+  _reregister_array_is "ARRAY[]::text[]" PGXNTOOL_PGTLE_REREGISTER_VERSIONS=
 
-  run rm -rf pg_tle
-  assert_success
-  PGXNTOOL_PGTLE_REREGISTER_VERSIONS=from_env run make pgtle
-  assert_success
-  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['from_env'];" "$f"
+  # Set in the project's own Makefile, before base.mk is included; needs the export in base.mk
+  printf 'PGXNTOOL_PGTLE_REREGISTER_VERSIONS = from_makefile\ninclude Makefile\n' > reregister-wrapper.mk
+  _reregister_array_is "ARRAY['from_makefile']" -f reregister-wrapper.mk
+  rm -f reregister-wrapper.mk
 
-  run rm -rf pg_tle
-  assert_success
-  PGXNTOOL_PGTLE_REREGISTER_VERSIONS=from_env run make pgtle PGXNTOOL_PGTLE_REREGISTER_VERSIONS="a b"
-  assert_success
-  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['a','b'];" "$f"
-
-  run rm -rf pg_tle
-  assert_success
-  run make pgtle PGXNTOOL_PGTLE_REREGISTER_VERSIONS=
-  assert_success
-  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY[]::text[];" "$f"
-
-  run rm -rf pg_tle
-  assert_success
-  run make pgtle
-  assert_success
+  _reregister_array_is "ARRAY['stable']"
 }
 
 @test "pgtle: 1.0.0-1.4.0 file does not have schema parameter" {

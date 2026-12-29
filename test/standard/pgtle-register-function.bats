@@ -77,29 +77,30 @@ setup() {
   [ ! -e pg_tle ]
 }
 
-@test "PGXNTOOL_PGTLE_REREGISTER_VERSIONS: default is 'stable'; custom and empty lists appear in the generated file" {
-  local file=pg_tle/1.5.0+/vext.sql
-
-  run env -u PGXNTOOL_PGTLE_REREGISTER_VERSIONS "$SCRIPT" --extension vext --pgtle-version 1.5.0+
-  assert_success
-  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['stable'];" "$file"
-
+# $1 = expected array literal; the setting under test comes from the caller's environment
+_reregister_array_is() {
   rm -rf pg_tle
-  PGXNTOOL_PGTLE_REREGISTER_VERSIONS="stable  1.0 *" run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
+  run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
   assert_success
-  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['stable','1.0','*'];" "$file"
-
-  rm -rf pg_tle
-  PGXNTOOL_PGTLE_REREGISTER_VERSIONS="" run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
-  assert_success
-  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY[]::text[];" "$file"
+  grep -qF "c_reregister_versions CONSTANT text[] := $1;" pg_tle/1.5.0+/vext.sql
 }
 
-@test "PGXNTOOL_PGTLE_REREGISTER_VERSIONS: an entry with a single quote is rejected" {
-  PGXNTOOL_PGTLE_REREGISTER_VERSIONS="stable a'b" run "$SCRIPT" --extension vext
-  assert_failure_with_status 1
-  assert_contains "$output" "PGXNTOOL_PGTLE_REREGISTER_VERSIONS entry contains a single quote"
-  [ ! -e pg_tle ]
+@test "PGXNTOOL_PGTLE_REREGISTER_VERSIONS: default is 'stable'; custom and empty lists appear in the generated file" {
+  unset PGXNTOOL_PGTLE_REREGISTER_VERSIONS
+  _reregister_array_is "ARRAY['stable']"
+  PGXNTOOL_PGTLE_REREGISTER_VERSIONS="stable  1.0 1.0.0-rc1+x_y" _reregister_array_is "ARRAY['stable','1.0','1.0.0-rc1+x_y']"
+  PGXNTOOL_PGTLE_REREGISTER_VERSIONS="" _reregister_array_is "ARRAY[]::text[]"
+}
+
+@test "PGXNTOOL_PGTLE_REREGISTER_VERSIONS: entries outside letters, digits and . _ + - are rejected" {
+  local value
+  for value in "stable a'b" 'a$pgxntool_pgtle_body$' 'b\c' '*' 'a;b' 'a"b'; do
+    rm -rf pg_tle
+    PGXNTOOL_PGTLE_REREGISTER_VERSIONS="$value" run "$SCRIPT" --extension vext
+    assert_failure_with_status 1
+    assert_contains "$output" "Invalid PGXNTOOL_PGTLE_REREGISTER_VERSIONS entry"
+    [ ! -e pg_tle ]
+  done
 }
 
 # vi: expandtab sw=2 ts=2
