@@ -341,7 +341,8 @@ _rereg_script_text() {  # script name -> registered SQL text
 
 @test "pgtle-install: a new default version registers a new 'requires' entry for a created extension" {
   # install_extension_version_sql doesn't touch control data, so the default
-  # version has to go through install_extension for this to land.
+  # version has to go through install_extension for this to land. pg_tle
+  # older than 1.4.0 can't do that, so there it is an error instead.
   _rereg_start
   _rereg_register
   _rereg_create_extension
@@ -349,6 +350,11 @@ _rereg_script_text() {  # script name -> registered SQL text
   echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--0.1.2.sql"
   _rereg_set_control default_version 0.1.2
   _rereg_set_control requires "plpgsql, pgxntool_test_other"
+  if ! _pgtle_at_least 1.4.0; then
+    _rereg_register fail
+    assert_contains "$output" "pgxntool-test is registered with requires"
+    return
+  fi
   _rereg_register
 
   run psql -X -tAc "SELECT requires::text FROM pgtle.available_extension_versions() WHERE name = 'pgxntool-test' AND version = '0.1.2';"
@@ -366,6 +372,61 @@ _rereg_script_text() {  # script name -> registered SQL text
   assert_contains "$output" "uninstall_extension('pgxntool-test')"
 }
 
+# 0 if the installed pg_tle is at least $1
+_pgtle_at_least() {
+  local ver
+  ver=$(psql -X -tAc "SELECT extversion FROM pg_extension WHERE extname = 'pg_tle';" | tr -d '[:space:]')
+  [ "$(printf '%s\n%s\n' "$ver" "$1" | sort -V | head -1)" = "$1" ]
+}
+
+@test "pgtle-install: a version reachable only through an upgrade path registers its full script" {
+  # available_extension_versions() lists 1.1 once 1.0--1.1 is registered, but
+  # there is no 1.1 script function yet; the existence check must not trust it.
+  _rereg_start
+  rm -f "$TEST_REPO"/sql/pgxntool-test--*.sql
+  echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--1.0.sql"
+  echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--1.0--1.1.sql"
+  _rereg_set_control default_version 1.0
+  _rereg_register
+
+  echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--1.1.sql"
+  _rereg_set_control default_version 1.1
+  _rereg_register
+
+  run psql -X -tAc "SELECT to_regprocedure('pgtle.\"pgxntool-test--1.1.sql\"()') IS NOT NULL;"
+  assert_success
+  [ "$output" = t ]
+}
+
+@test "pgtle-install: the 1.0.0-1.4.0 file errors on a changed 'requires' with a new default version, first run" {
+  # Runs the generated 1.0.0-1.4.0 file directly, whatever pg_tle is installed.
+  _rereg_start
+  run make pgtle PGXNTOOL_PGTLE_VERSION=1.0.0-1.4.0
+  assert_success
+  local f="$TEST_REPO/pg_tle/1.0.0-1.4.0/pgxntool-test.sql"
+
+  # Several versions from scratch still register.
+  run psql -X -v ON_ERROR_STOP=1 -f "$f"
+  assert_success
+  run psql -X -tAc "SELECT count(*) FROM pgtle.available_extension_versions() WHERE name = 'pgxntool-test';"
+  assert_success
+  [ "$output" -ge 2 ]
+  local before="$output"
+
+  echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--0.1.2.sql"
+  _rereg_set_control default_version 0.1.2
+  _rereg_set_control requires "plpgsql, pgxntool_test_other"
+  run make pgtle PGXNTOOL_PGTLE_VERSION=1.0.0-1.4.0
+  assert_success
+  run psql -X -v ON_ERROR_STOP=1 -f "$f"
+  assert_failure
+  assert_contains "$output" "pgxntool-test is registered with requires"
+  assert_contains "$output" "uninstall_extension('pgxntool-test')"
+  run psql -X -tAc "SELECT count(*) FROM pgtle.available_extension_versions() WHERE name = 'pgxntool-test';"
+  assert_success
+  [ "$output" = "$before" ]
+}
+
 @test "pgtle-install: a changed 'schema' for the already-registered default version is an error (pg_tle 1.5.0+)" {
   _rereg_start
   _rereg_set_control schema pgxntool_test_s1
@@ -373,11 +434,9 @@ _rereg_script_text() {  # script name -> registered SQL text
 
   _rereg_set_control schema pgxntool_test_s2
   # Older pg_tle has no schema parameter, so the generated SQL can't check it.
-  local ver
-  ver=$(psql -X -tAc "SELECT extversion FROM pg_extension WHERE extname = 'pg_tle';" | tr -d '[:space:]')
   run make pgtle
   assert_success
-  if [ "$(printf '%s\n1.5.0\n' "$ver" | sort -V | head -1)" = 1.5.0 ]; then
+  if _pgtle_at_least 1.5.0; then
     run make run-pgtle
     assert_failure
     assert_contains "$output" "pgxntool-test is registered with schema pgxntool_test_s1"
