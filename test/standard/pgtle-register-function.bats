@@ -34,9 +34,9 @@ setup() {
   local file=pg_tle/1.5.0+/vext.sql
 
   # CREATE + 3 calls (2 versions, 1 upgrade) + DROP
-  [ "$(grep -c "pg_temp\.$DEFAULT_NAME(" "$file")" -eq 5 ]
-  grep -q "^CREATE FUNCTION pg_temp\.$DEFAULT_NAME(" "$file"
-  grep -q "^DROP FUNCTION pg_temp\.$DEFAULT_NAME(text, text, text);" "$file"
+  [ "$(grep -c "pg_temp\.\"$DEFAULT_NAME\"(" "$file")" -eq 5 ]
+  grep -q "^CREATE FUNCTION pg_temp\.\"$DEFAULT_NAME\"(" "$file"
+  grep -q "^DROP FUNCTION pg_temp\.\"$DEFAULT_NAME\"(text, text, text);" "$file"
 }
 
 @test "pgtle.sh --register-function: custom name replaces the default everywhere" {
@@ -45,9 +45,9 @@ setup() {
   local file=pg_tle/1.5.0+/vext.sql
 
   ! grep -q "$DEFAULT_NAME" "$file"
-  [ "$(grep -c "pg_temp\.my_name(" "$file")" -eq 5 ]
-  grep -q "^CREATE FUNCTION pg_temp\.my_name(" "$file"
-  grep -q "^DROP FUNCTION pg_temp\.my_name(text, text, text);" "$file"
+  [ "$(grep -c "pg_temp\.\"my_name\"(" "$file")" -eq 5 ]
+  grep -q "^CREATE FUNCTION pg_temp\.\"my_name\"(" "$file"
+  grep -q "^DROP FUNCTION pg_temp\.\"my_name\"(text, text, text);" "$file"
 }
 
 @test "pgtle.sh --register-function: invalid names are rejected" {

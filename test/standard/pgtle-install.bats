@@ -222,8 +222,12 @@ setup() {
 # database and survive between runs, so every test that calls run-pgtle starts
 # with _rereg_start (unregister + save the files it edits); teardown undoes it.
 _rereg_unregister() {
-  psql -X -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";" >/dev/null 2>&1 || true
-  psql -X -c "DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_tle') THEN PERFORM pgtle.uninstall_extension('pgxntool-test'); END IF; EXCEPTION WHEN no_data_found THEN NULL; END \$\$;" >/dev/null 2>&1 || true
+  psql -X -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";" >/dev/null
+  psql -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_tle') THEN PERFORM pgtle.uninstall_extension_if_exists('pgxntool-test'); END IF; END \$\$;" >/dev/null
+}
+_rereg_create_extension() {
+  run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION \"pgxntool-test\";"
+  assert_success
 }
 _rereg_start() {
   if ! ensure_pgtle_extension; then
@@ -272,8 +276,7 @@ _rereg_script_text() {  # script name -> registered SQL text
   local created
   for created in no yes; do
     if [ "$created" = yes ]; then
-      run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION \"pgxntool-test\";"
-      assert_success
+      _rereg_create_extension
     fi
     echo "-- changed ($created)" >> "$TEST_REPO/sql/pgxntool-test--0.1.0.sql"
     _rereg_register fail
@@ -301,8 +304,7 @@ _rereg_script_text() {  # script name -> registered SQL text
 @test "pgtle-install: running the error's hint SQL lets the changed SQL register" {
   _rereg_start
   _rereg_register
-  run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION \"pgxntool-test\";"
-  assert_success
+  _rereg_create_extension
 
   echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--0.1.0.sql"
   _rereg_register fail
@@ -342,8 +344,7 @@ _rereg_script_text() {  # script name -> registered SQL text
   # version has to go through install_extension for this to land.
   _rereg_start
   _rereg_register
-  run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION \"pgxntool-test\";"
-  assert_success
+  _rereg_create_extension
 
   echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--0.1.2.sql"
   _rereg_set_control default_version 0.1.2
@@ -363,6 +364,28 @@ _rereg_script_text() {  # script name -> registered SQL text
   _rereg_register fail
   assert_contains "$output" "pgxntool-test is registered with requires"
   assert_contains "$output" "uninstall_extension('pgxntool-test')"
+}
+
+@test "pgtle-install: a changed 'schema' for the already-registered default version is an error (pg_tle 1.5.0+)" {
+  _rereg_start
+  _rereg_set_control schema pgxntool_test_s1
+  _rereg_register
+
+  _rereg_set_control schema pgxntool_test_s2
+  # Older pg_tle has no schema parameter, so the generated SQL can't check it.
+  local ver
+  ver=$(psql -X -tAc "SELECT extversion FROM pg_extension WHERE extname = 'pg_tle';" | tr -d '[:space:]')
+  run make pgtle
+  assert_success
+  if [ "$(printf '%s\n1.5.0\n' "$ver" | sort -V | head -1)" = 1.5.0 ]; then
+    run make run-pgtle
+    assert_failure
+    assert_contains "$output" "pgxntool-test is registered with schema pgxntool_test_s1"
+    assert_contains "$output" "uninstall_extension('pgxntool-test')"
+  else
+    run make run-pgtle
+    assert_success
+  fi
 }
 
 @test "pgtle-install: the generated file can run twice in one psql session" {
