@@ -206,6 +206,35 @@ setup() {
   psql -X -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";" >/dev/null 2>&1 || true
 }
 
+@test "pgtle-install: make run-pgtle succeeds when the extension is already registered and created" {
+  # pg_tle cannot unregister/re-register an extension that has been created
+  # with CREATE EXTENSION, so re-running registration must not try to.
+  if ! ensure_pgtle_extension; then
+    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
+  fi
+
+  run make pgtle
+  assert_success
+
+  # Establish "registered and created" regardless of earlier tests' state.
+  run make run-pgtle
+  assert_success
+  run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS \"pgxntool-test\";"
+  assert_success
+
+  # The actual check: registering again while the extension exists.
+  run make run-pgtle
+  if [ "$status" -ne 0 ]; then
+    echo "make run-pgtle failed on already-created extension (status $status)" >&2
+    echo "Output:" >&2
+    echo "$output" >&2
+  fi
+  assert_success
+
+  run psql -X -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";"
+  assert_success
+}
+
 @test "pgtle-install: print-pgtle falls back to the installed pg_tle version (issue #21)" {
   # No PGXNTOOL_PGTLE_TARGET_VERSION set: print-pgtle's own Makefile wiring
   # must fall back to pgtle.sh --get-version to detect the installed pg_tle
