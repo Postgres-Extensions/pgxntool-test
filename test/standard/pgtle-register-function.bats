@@ -44,7 +44,7 @@ setup() {
   assert_success
   local file=pg_tle/1.5.0+/vext.sql
 
-  ! grep -q "$DEFAULT_NAME" "$file"
+  [ "$(grep -c "$DEFAULT_NAME" "$file")" -eq 0 ]
   [ "$(grep -c "pg_temp\.\"my_name\"(" "$file")" -eq 5 ]
   grep -q "^CREATE FUNCTION pg_temp\.\"my_name\"(" "$file"
   grep -q "^DROP FUNCTION pg_temp\.\"my_name\"(text, text, text);" "$file"

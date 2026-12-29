@@ -188,39 +188,10 @@ setup() {
   psql -X -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";" >/dev/null 2>&1 || true
 }
 
-@test "pgtle-install: make run-pgtle succeeds when the extension is already registered and created" {
-  # pg_tle cannot unregister/re-register an extension that has been created
-  # with CREATE EXTENSION, so re-running registration must not try to.
-  if ! ensure_pgtle_extension; then
-    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
-  fi
-
-  run make pgtle
-  assert_success
-
-  # Establish "registered and created" regardless of earlier tests' state.
-  _rereg_unregister
-  run make run-pgtle
-  assert_success
-  run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS \"pgxntool-test\";"
-  assert_success
-
-  # The actual check: registering again while the extension exists.
-  run make run-pgtle
-  if [ "$status" -ne 0 ]; then
-    echo "make run-pgtle failed on already-created extension (status $status)" >&2
-    echo "Output:" >&2
-    echo "$output" >&2
-  fi
-  assert_success
-
-  run psql -X -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";"
-  assert_success
-}
-
-# Helpers for the registration tests below. Registrations live in the shared
-# database and survive between runs, so every test that calls run-pgtle starts
-# with _rereg_start (unregister + save the files it edits); teardown undoes it.
+# Helpers for the re-registration tests. Registrations live in the shared
+# database and survive between runs, so those tests start with _rereg_start
+# (unregister + save the files they edit) and teardown undoes it. The first
+# test below calls _rereg_unregister directly and cleans up itself.
 _rereg_unregister() {
   psql -X -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";" >/dev/null
   psql -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_tle') THEN PERFORM pgtle.uninstall_extension_if_exists('pgxntool-test'); END IF; END \$\$;" >/dev/null
@@ -267,6 +238,36 @@ _rereg_set_control() {  # key value
 }
 _rereg_script_text() {  # script name -> registered SQL text
   psql -X -tAc "SELECT pgtle.\"$1\"();"
+}
+
+@test "pgtle-install: make run-pgtle succeeds when the extension is already registered and created" {
+  # pg_tle cannot unregister/re-register an extension that has been created
+  # with CREATE EXTENSION, so re-running registration must not try to.
+  if ! ensure_pgtle_extension; then
+    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
+  fi
+
+  run make pgtle
+  assert_success
+
+  # Establish "registered and created" regardless of earlier tests' state.
+  _rereg_unregister
+  run make run-pgtle
+  assert_success
+  run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS \"pgxntool-test\";"
+  assert_success
+
+  # The actual check: registering again while the extension exists.
+  run make run-pgtle
+  if [ "$status" -ne 0 ]; then
+    echo "make run-pgtle failed on already-created extension (status $status)" >&2
+    echo "Output:" >&2
+    echo "$output" >&2
+  fi
+  assert_success
+
+  run psql -X -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";"
+  assert_success
 }
 
 @test "pgtle-install: changed version SQL is an error, with the extension created or not" {
