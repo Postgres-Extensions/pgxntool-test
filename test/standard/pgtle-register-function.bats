@@ -103,11 +103,11 @@ _reregister_array_is() {
   done
 }
 
-@test "PGXNTOOL_PGTLE_REREGISTER_VERSIONS: entry check is ASCII-only under a UTF-8 locale" {
-  # ß falls inside [a-z] under en_US.utf8 collation; pgtle.sh must pin LC_ALL=C to reject it.
-  local utf8_locale
-  utf8_locale=$(locale -a | grep -i '^en_US\.utf-\?8$' | head -n 1)
-  [ -n "$utf8_locale" ] || error "no en_US UTF-8 locale listed by locale -a"
+@test "PGXNTOOL_PGTLE_REREGISTER_VERSIONS: entry check rejects non-ASCII letters" {
+  # Only a locale like en_US.UTF-8 accepts ß without pgtle.sh's LC_ALL=C, so where that locale is
+  # missing (as on CI) this test passes but can't detect a missing pin.
+  local utf8_locale=C
+  if locale -a | grep -i '^en_US\.utf-\?8$' >/dev/null; then utf8_locale=en_US.UTF-8; fi
   LC_ALL="$utf8_locale" PGXNTOOL_PGTLE_REREGISTER_VERSIONS='ß' run "$SCRIPT" --extension vext
   assert_failure_with_status 1
   assert_contains "$output" "Invalid PGXNTOOL_PGTLE_REREGISTER_VERSIONS entry"
