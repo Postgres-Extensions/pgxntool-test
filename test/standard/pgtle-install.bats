@@ -315,6 +315,56 @@ _rereg_script_text() {  # script name -> registered SQL text
   assert_contains "$output" "changed"
 }
 
+_rereg_is_registered() {
+  psql -X -tAc "SELECT count(*) FROM pgtle.available_extensions() WHERE name = 'pgxntool-test';"
+}
+
+@test "pgtle-install: make unregister-pgtle removes the registration and is idempotent" {
+  _rereg_start
+  _rereg_register
+  run _rereg_is_registered
+  [ "$output" = 1 ]
+
+  run make unregister-pgtle
+  assert_success
+  run _rereg_is_registered
+  [ "$output" = 0 ]
+
+  # Not registered any more: must still succeed.
+  run make unregister-pgtle
+  assert_success
+}
+
+@test "pgtle-install: make unregister-pgtle refuses a created extension and keeps the registration" {
+  _rereg_start
+  _rereg_register
+  run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION \"pgxntool-test\";"
+  assert_success
+
+  run make unregister-pgtle
+  assert_failure
+  assert_contains "$output" "DROP EXTENSION"
+  run _rereg_is_registered
+  [ "$output" = 1 ]
+}
+
+@test "pgtle-install: make unregister-pgtle clears the changed-SQL error" {
+  _rereg_start
+  _rereg_register
+
+  echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--0.1.0.sql"
+  _rereg_register fail
+
+  run make unregister-pgtle
+  assert_success
+  _rereg_register
+  run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION \"pgxntool-test\";"
+  assert_success
+  run _rereg_script_text "pgxntool-test--0.1.0.sql"
+  assert_success
+  assert_contains "$output" "changed"
+}
+
 @test "pgtle-install: a lower-sorting new default version registers when only 'stable' is registered" {
   # '1.0.0' sorts before 'stable', so it becomes the base version; it must
   # still register (that version isn't registered) and become the default.
