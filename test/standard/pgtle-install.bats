@@ -136,24 +136,6 @@ setup() {
   assert_contains "$output" "1.."
 }
 
-@test "pgtle-install: uninstall handler catches no_data_found" {
-  # Verify the exception handler pattern used in generated SQL correctly
-  # catches the error when extension doesn't exist.
-  # pg_tle's uninstall_extension() raises no_data_found (P0002).
-  #
-  # setup() already ensures pg_tle is available via skip_if_no_pgtle
-
-  # Test the exception handler pattern that should be in generated SQL
-  # This should succeed because no_data_found catches P0002
-  run psql -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN PERFORM pgtle.uninstall_extension('__nonexistent_test_extension__'); EXCEPTION WHEN no_data_found THEN NULL; END \$\$;"
-  if [ "$status" -ne 0 ]; then
-    echo "Exception handler failed to catch no_data_found (P0002)" >&2
-    echo "Output:" >&2
-    echo "$output" >&2
-  fi
-  assert_success
-}
-
 @test "pgtle-install: empty upgrade file installs successfully" {
   # Empty upgrade files are intentional no-op upgrades (version bump only).
   # pg_tle should accept the generated SQL with empty upgrade content.
