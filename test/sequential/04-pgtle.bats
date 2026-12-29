@@ -101,6 +101,40 @@ teardown_file() {
   [ -f "pg_tle/1.5.0+/pgxntool-test.sql" ]
 }
 
+@test "pgtle: PGXNTOOL_PGTLE_REREGISTER_VERSIONS reaches the generated file from env and make command line" {
+  # base.mk exports the variable, so every way of setting it reaches pgtle.sh.
+  local f="pg_tle/1.5.0+/pgxntool-test.sql"
+
+  run rm -rf pg_tle
+  assert_success
+  run make pgtle
+  assert_success
+  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['stable'];" "$f"
+
+  run rm -rf pg_tle
+  assert_success
+  PGXNTOOL_PGTLE_REREGISTER_VERSIONS=from_env run make pgtle
+  assert_success
+  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['from_env'];" "$f"
+
+  run rm -rf pg_tle
+  assert_success
+  PGXNTOOL_PGTLE_REREGISTER_VERSIONS=from_env run make pgtle PGXNTOOL_PGTLE_REREGISTER_VERSIONS="a b"
+  assert_success
+  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['a','b'];" "$f"
+
+  run rm -rf pg_tle
+  assert_success
+  run make pgtle PGXNTOOL_PGTLE_REREGISTER_VERSIONS=
+  assert_success
+  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY[]::text[];" "$f"
+
+  run rm -rf pg_tle
+  assert_success
+  run make pgtle
+  assert_success
+}
+
 @test "pgtle: 1.0.0-1.4.0 file does not have schema parameter" {
   # Previous test only generated 1.5.0+, so regenerate all files
   run make pgtle

@@ -77,4 +77,29 @@ setup() {
   [ ! -e pg_tle ]
 }
 
+@test "PGXNTOOL_PGTLE_REREGISTER_VERSIONS: default is 'stable'; custom and empty lists appear in the generated file" {
+  local file=pg_tle/1.5.0+/vext.sql
+
+  run env -u PGXNTOOL_PGTLE_REREGISTER_VERSIONS "$SCRIPT" --extension vext --pgtle-version 1.5.0+
+  assert_success
+  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['stable'];" "$file"
+
+  rm -rf pg_tle
+  PGXNTOOL_PGTLE_REREGISTER_VERSIONS="stable  1.0 *" run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
+  assert_success
+  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY['stable','1.0','*'];" "$file"
+
+  rm -rf pg_tle
+  PGXNTOOL_PGTLE_REREGISTER_VERSIONS="" run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
+  assert_success
+  grep -qF "c_reregister_versions CONSTANT text[] := ARRAY[]::text[];" "$file"
+}
+
+@test "PGXNTOOL_PGTLE_REREGISTER_VERSIONS: an entry with a single quote is rejected" {
+  PGXNTOOL_PGTLE_REREGISTER_VERSIONS="stable a'b" run "$SCRIPT" --extension vext
+  assert_failure_with_status 1
+  assert_contains "$output" "PGXNTOOL_PGTLE_REREGISTER_VERSIONS entry contains a single quote"
+  [ ! -e pg_tle ]
+}
+
 # vi: expandtab sw=2 ts=2

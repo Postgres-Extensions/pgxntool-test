@@ -440,6 +440,124 @@ _rereg_script_text() {  # script name -> registered SQL text
   fi
 }
 
+# Default version 'stable' plus a numbered version and an upgrade path to it.
+_rereg_use_stable() {
+  echo "SELECT 'stable';" > "$TEST_REPO/sql/pgxntool-test--stable.sql"
+  echo "SELECT 'upgrade';" > "$TEST_REPO/sql/pgxntool-test--0.1.0--stable.sql"
+  _rereg_set_control default_version stable
+}
+# $1 = script, $2 = text the registered SQL must contain
+_rereg_assert_script_has() {
+  run _rereg_script_text "$1"
+  assert_success
+  [[ "$output" == *"$2"* ]]
+}
+
+@test "pgtle-install: changed 'stable' SQL re-registers when the extension isn't created" {
+  _rereg_start
+  _rereg_use_stable
+  _rereg_register
+
+  echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--stable.sql"
+  _rereg_register
+  _rereg_assert_script_has "pgxntool-test--stable.sql" "changed"
+}
+
+@test "pgtle-install: changed '<version>--stable' upgrade SQL re-registers when the extension isn't created" {
+  _rereg_start
+  _rereg_use_stable
+  _rereg_register
+
+  echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--0.1.0--stable.sql"
+  _rereg_register
+  _rereg_assert_script_has "pgxntool-test--0.1.0--stable.sql" "changed"
+}
+
+@test "pgtle-install: a changed 'requires' re-registers with a 'stable' default when not created (pg_tle 1.4.0+)" {
+  if ! _pgtle_at_least 1.4.0; then
+    skip "install_extension cannot refresh requires before pg_tle 1.4.0"
+  fi
+  _rereg_start
+  _rereg_use_stable
+  _rereg_register
+
+  _rereg_set_control requires "plpgsql, pgxntool_test_other"
+  _rereg_register
+  run psql -X -tAc "SELECT requires::text FROM pgtle.available_extension_versions() WHERE name = 'pgxntool-test' AND version = 'stable';"
+  assert_success
+  assert_contains "$output" "pgxntool_test_other"
+}
+
+@test "pgtle-install: a changed numbered version is still an error with a 'stable' default" {
+  _rereg_start
+  _rereg_use_stable
+  _rereg_register
+
+  echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--0.1.0.sql"
+  _rereg_register fail
+  assert_contains "$output" "pgxntool-test--0.1.0.sql is already registered with different SQL"
+}
+
+@test "pgtle-install: with the extension created, changed 'stable' SQL is an error and unchanged SQL succeeds" {
+  _rereg_start
+  _rereg_use_stable
+  _rereg_register
+  _rereg_create_extension
+
+  _rereg_register
+
+  echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--stable.sql"
+  _rereg_register fail
+  assert_contains "$output" "pgxntool-test--stable.sql is already registered with different SQL"
+  run _rereg_script_text "pgxntool-test--stable.sql"
+  assert_success
+  [[ "$output" != *"-- changed"* ]]
+}
+
+@test "pgtle-install: with an empty list, changed 'stable' SQL is an error even when not created" {
+  _rereg_start
+  _rereg_use_stable
+  _rereg_register
+
+  echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--stable.sql"
+  # run-pgtle regenerates (pgtle is phony), so the setting goes on this call
+  run make run-pgtle PGXNTOOL_PGTLE_REREGISTER_VERSIONS=
+  assert_failure
+  assert_contains "$output" "pgxntool-test--stable.sql is already registered with different SQL"
+}
+
+@test "pgtle-install: a custom list re-registers a numbered version" {
+  _rereg_start
+  _rereg_register
+
+  echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--0.1.0.sql"
+  run make run-pgtle PGXNTOOL_PGTLE_REREGISTER_VERSIONS="stable 0.1.0"
+  assert_success
+  _rereg_assert_script_has "pgxntool-test--0.1.0.sql" "changed"
+}
+
+@test "pgtle-install: the 1.0.0-1.4.0 file re-registers 'stable' alone without a false requires error" {
+  # Runs the generated file directly, whatever pg_tle is installed.
+  _rereg_start
+  rm -f "$TEST_REPO"/sql/pgxntool-test--*.sql
+  echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--stable.sql"
+  _rereg_set_control default_version stable
+  _rereg_set_control requires "plpgsql, pgxntool_test_other"
+  run make pgtle PGXNTOOL_PGTLE_VERSION=1.0.0-1.4.0
+  assert_success
+  local f="$TEST_REPO/pg_tle/1.0.0-1.4.0/pgxntool-test.sql"
+  run psql -X -v ON_ERROR_STOP=1 -f "$f"
+  assert_success
+
+  echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--stable.sql"
+  run make pgtle PGXNTOOL_PGTLE_VERSION=1.0.0-1.4.0
+  assert_success
+  run psql -X -v ON_ERROR_STOP=1 -f "$f"
+  if [ "$status" -ne 0 ]; then echo "$output" >&2; fi
+  assert_success
+  _rereg_assert_script_has "pgxntool-test--stable.sql" "changed"
+}
+
 @test "pgtle-install: the generated file can run twice in one psql session" {
   # Proves the generated file drops its pg_temp register function again.
   _rereg_start
