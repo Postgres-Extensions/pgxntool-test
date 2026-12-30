@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-# Test: pgtle.sh --register-function - pure script-logic unit tests
+# Test: pgtle.sh generated register function and its env settings - pure script-logic unit tests
 #
 # Invokes pgxntool's pgtle.sh directly against a bare scratch directory -- no
 # foundation environment, no `make`, no PostgreSQL. Whether the generated SQL
@@ -28,7 +28,8 @@ setup() {
   cd "$TESTDIR"
 }
 
-@test "pgtle.sh --register-function: default name is used for the create, every call and the drop" {
+@test "PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME: default name is used for the create, every call and the drop" {
+  unset PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME
   run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
   assert_success
   local file=pg_tle/1.5.0+/vext.sql
@@ -39,8 +40,8 @@ setup() {
   grep -q "^DROP FUNCTION pg_temp\.\"$DEFAULT_NAME\"(text, text, text);" "$file"
 }
 
-@test "pgtle.sh --register-function: custom name replaces the default everywhere" {
-  run "$SCRIPT" --extension vext --pgtle-version 1.5.0+ --register-function my_name
+@test "PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME: custom name replaces the default everywhere" {
+  PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME=my_name run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
   assert_success
   local file=pg_tle/1.5.0+/vext.sql
 
@@ -50,31 +51,56 @@ setup() {
   grep -q "^DROP FUNCTION pg_temp\.\"my_name\"(text, text, text);" "$file"
 }
 
-@test "pgtle.sh --register-function: invalid names are rejected" {
-  local name long
-  long=$(printf 'a%.0s' $(seq 64))
-  for name in "My_Name" "1name" "my-name" "my name" "my.name" 'pg_temp.x' "$long"; do
-    rm -rf pg_tle
-    run "$SCRIPT" --extension vext --register-function "$name"
-    assert_failure_with_status 1
-    assert_contains "$output" "Invalid --register-function name"
-    [ ! -e pg_tle ]
-  done
-
-  # 63 characters is the limit and is accepted
-  run "$SCRIPT" --extension vext --register-function "${long:1}"
+@test "PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME: empty means the default" {
+  PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME= run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
   assert_success
+  [ "$(grep -c "pg_temp\.\"$DEFAULT_NAME\"(" pg_tle/1.5.0+/vext.sql)" -eq 5 ]
 }
 
-@test "pgtle.sh --register-function: missing value is rejected" {
-  run "$SCRIPT" --extension vext --register-function
-  assert_failure_with_status 1
-  assert_contains "$output" "register-function requires a value"
+@test "PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME: leading digit, upper case, space and double quote are quoted correctly everywhere" {
+  PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME='1 My"Name' run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
+  assert_success
+  local file=pg_tle/1.5.0+/vext.sql
 
-  run "$SCRIPT" --extension vext --register-function ""
-  assert_failure_with_status 1
-  assert_contains "$output" "register-function requires a value"
-  [ ! -e pg_tle ]
+  [ "$(grep -c 'pg_temp\."1 My""Name"(' "$file")" -eq 5 ]
+  grep -q '^CREATE FUNCTION pg_temp\."1 My""Name"(' "$file"
+  grep -q '^DROP FUNCTION pg_temp\."1 My""Name"(text, text, text);' "$file"
+}
+
+@test "generated function: parameters are unprefixed version, sql, update_from" {
+  run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
+  assert_success
+  grep -q "^CREATE FUNCTION pg_temp\.\"$DEFAULT_NAME\"(version text, sql text, update_from text DEFAULT NULL)" pg_tle/1.5.0+/vext.sql
+}
+
+# $1 = expected c_force literal; the setting under test comes from the caller's environment
+_force_is() {
+  rm -rf pg_tle
+  run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
+  assert_success
+  grep -qF "c_force CONSTANT boolean := $1;" pg_tle/1.5.0+/vext.sql
+}
+
+@test "PGXNTOOL_PGTLE_FORCE: unset, empty and no mean false; yes in any case means true" {
+  unset PGXNTOOL_PGTLE_FORCE
+  _force_is false
+  PGXNTOOL_PGTLE_FORCE= _force_is false
+  PGXNTOOL_PGTLE_FORCE=no _force_is false
+  PGXNTOOL_PGTLE_FORCE=NO _force_is false
+  PGXNTOOL_PGTLE_FORCE=yes _force_is true
+  PGXNTOOL_PGTLE_FORCE=Yes _force_is true
+  PGXNTOOL_PGTLE_FORCE=YES _force_is true
+}
+
+@test "PGXNTOOL_PGTLE_FORCE: other values are rejected" {
+  local value
+  for value in true 1 y on "yes please" 'a"b'; do
+    rm -rf pg_tle
+    PGXNTOOL_PGTLE_FORCE="$value" run "$SCRIPT" --extension vext
+    assert_failure_with_status 1
+    assert_contains "$output" "Invalid PGXNTOOL_PGTLE_FORCE"
+    [ ! -e pg_tle ]
+  done
 }
 
 # $1 = expected array literal; the setting under test comes from the caller's environment
