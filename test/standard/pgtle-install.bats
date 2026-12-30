@@ -204,8 +204,6 @@ _rereg_start() {
   if ! ensure_pgtle_extension; then
     skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
   fi
-  # Tests that use 0.1.2 as a new default version can leave its script behind
-  rm -f "$TEST_REPO/sql/pgxntool-test--0.1.2.sql" "$TEST_REPO/sql/pgxntool-test--0.1.0--0.1.2.sql"
   REREG_BACKUP="$BATS_TEST_TMPDIR/rereg-backup"
   mkdir -p "$REREG_BACKUP"
   cp -a "$TEST_REPO/sql" "$REREG_BACKUP/sql"
@@ -216,6 +214,8 @@ _rereg_restore_files() {
   rm -rf "$TEST_REPO/sql" "$TEST_REPO/pg_tle"
   cp -a "$REREG_BACKUP/sql" "$TEST_REPO/sql"
   cp -a "$REREG_BACKUP/pgxntool-test.control" "$TEST_REPO/"
+  # The restored control file is older than control.mk; make must rebuild it or it keeps the new default version
+  rm -f "$TEST_REPO/control.mk"
 }
 teardown() {
   if [ -n "${REREG_BACKUP:-}" ]; then
@@ -637,9 +637,6 @@ _rereg_assert_script_has() {
 
 # The README's "Recovering when an old version is created" procedure
 @test "pgtle-install: force recovers when the created extension's old version script changed and a new default version is added" {
-  if ! _pgtle_at_least 1.4.0; then
-    skip "needs pg_tle 1.4.0+ to refresh requires"
-  fi
   _rereg_start
   _rereg_register
   run psql -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS hstore; CREATE EXTENSION \"pgxntool-test\" VERSION '0.1.0';"
@@ -657,7 +654,19 @@ _rereg_assert_script_has() {
   assert_contains "$output" "pgxntool-test--0.1.0.sql is already registered with different SQL"
 
   PGXNTOOL_PGTLE_FORCE=yes _rereg_register
-  assert_contains "$output" "pgxntool-test--0.1.0.sql: kept the registered SQL"
+  local force_output="$output"
+  # Only pg_tle 1.3.2+ records that the created extension depends on the 0.1.0
+  # script, so only there is it kept; older versions replace it.
+  if _pgtle_at_least 1.3.2; then
+    assert_contains "$force_output" "pgxntool-test--0.1.0.sql: kept the registered SQL"
+  else
+    run _rereg_script_text pgxntool-test--0.1.0.sql
+    assert_success
+    assert_contains "$output" "changed"
+  fi
+  if ! _pgtle_at_least 1.4.0; then
+    assert_contains "$force_output" "the registered requires/schema stay as they are"
+  fi
   run psql -X -tAc "SELECT version FROM pgtle.available_extension_versions() WHERE name = 'pgxntool-test' AND version = '0.1.2';"
   assert_success
   [ "$output" = "0.1.2" ]

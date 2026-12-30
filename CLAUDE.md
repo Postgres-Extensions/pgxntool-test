@@ -351,8 +351,9 @@ When adding a new script invocation that later tests might need to intercept, co
 
 ## Conventions for pgxntool Scripts and Generated SQL
 
-- **Settings users may need through `make` are `PGXNTOOL_*` environment variables the script reads itself**, not arguments plumbed through make variables; `base.mk` only exports them. This is the exception to `../ai/CLAUDE.md`'s "prefer arguments over environment variables": an argument can't be reached through `make`, a variable can.
+- **Settings users may need through `make` are `PGXNTOOL_*` environment variables the script reads itself**, not arguments plumbed through make variables; `base.mk` only exports them. This is the exception to `../ai/CLAUDE.md`'s preference for explicit arguments over environment variables: an argument can't be reached through `make`, a variable can.
 - **plpgsql in generated SQL: function parameters are unprefixed, internal names are prefixed.** Parameters are public-facing (`version`, `sql`, `update_from`), so no prefix; variables are internal and keep `v_`, constants `c_`, arrays `a_`. Qualify column names in queries so a parameter is never ambiguous.
+- **SQL layout in generated SQL.** In a statement that spans lines, `;` goes on its own line, except that a call closes with `);`. `THEN` goes on its own line, at the indent of its `IF`. Multi-line comments use `/* */`.
 
 ## File Structure
 
