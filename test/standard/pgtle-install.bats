@@ -34,21 +34,17 @@ setup() {
   # Skip if pg_tle not available
   skip_if_no_pgtle
 
-  # If PGTLE_TARGET_VERSION is set, ensure we're at that version
-  # This allows multi-version testing without code duplication
+  # PGTLE_TARGET_VERSION pins pg_tle for the whole run; ensure_pgtle_extension
+  # honors it, and require_pgtle_extension fails (not skips) if it can't be had.
   if [ -n "${PGTLE_TARGET_VERSION:-}" ]; then
     reset_pgtle_cache
-    if ! ensure_pgtle_extension "$PGTLE_TARGET_VERSION"; then
-      skip "Cannot install pg_tle $PGTLE_TARGET_VERSION: $PGTLE_EXTENSION_ERROR"
-    fi
+    require_pgtle_extension
   fi
 }
 
 @test "pgtle-install: make check-pgtle reports pg_tle version" {
   # Ensure pg_tle extension is created first (required for check-pgtle)
-  if ! ensure_pgtle_extension; then
-    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
-  fi
+  require_pgtle_extension
   
   run make check-pgtle
   assert_success
@@ -67,24 +63,23 @@ setup() {
   assert_success
   # Role may not exist yet, that's OK
   
-  # Create or update pg_tle extension to newest version
-  if ! ensure_pgtle_extension; then
-    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
-  fi
+  # Creates pg_tle at PGTLE_TARGET_VERSION if set, else at the newest version
+  require_pgtle_extension
   
-  # Verify we're using the newest version available
-  local current_version
+  # Prove which version is active: the target if set, else the newest available
+  local current_version expected_version
   current_version=$(psql -X -tAc "SELECT extversion FROM pg_extension WHERE extname = 'pg_tle';" | tr -d '[:space:]')
-  local newest_version
-  newest_version=$(psql -X -tAc "SELECT MAX(version) FROM pg_available_extension_versions WHERE name = 'pg_tle';" | tr -d '[:space:]')
-  [ "$current_version" = "$newest_version" ]
+  expected_version="${PGTLE_TARGET_VERSION:-}"
+  if [ -z "$expected_version" ]; then
+    expected_version=$(psql -X -tAc "SELECT MAX(version) FROM pg_available_extension_versions WHERE name = 'pg_tle';" | tr -d '[:space:]')
+  fi
+  echo "pg_tle active version: $current_version (expected $expected_version)"
+  [ "$current_version" = "$expected_version" ]
 }
 
 @test "pgtle-install: make run-pgtle installs extension registration" {
   # Ensure pg_tle extension is created (creates pgtle_admin role)
-  if ! ensure_pgtle_extension; then
-    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
-  fi
+  require_pgtle_extension
 
   # Clean up any existing extension registration from previous test runs
   psql -X -c "DROP EXTENSION IF EXISTS \"pgxntool-test\";" >/dev/null 2>&1
@@ -115,9 +110,7 @@ setup() {
 
 @test "pgtle-install: SQL tests (registration, functions, upgrades)" {
   # Ensure pg_tle extension is created
-  if ! ensure_pgtle_extension; then
-    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
-  fi
+  require_pgtle_extension
 
   # Run the SQL test file which contains all pgTap tests
   # pgTap produces TAP output which we capture and pass through
@@ -159,9 +152,7 @@ setup() {
   fi
 
   # Ensure pg_tle extension is installed in PostgreSQL (required for run-pgtle)
-  if ! ensure_pgtle_extension; then
-    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
-  fi
+  require_pgtle_extension
 
   # Create an empty upgrade file (no-op upgrade from 0.1.1 to 0.1.2)
   touch "$TEST_REPO/sql/pgxntool-test--0.1.1--0.1.2.sql"
@@ -205,9 +196,7 @@ _rereg_create_extension() {
   assert_success
 }
 _rereg_start() {
-  if ! ensure_pgtle_extension; then
-    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
-  fi
+  require_pgtle_extension
   REREG_BACKUP="$BATS_TEST_TMPDIR/rereg-backup"
   mkdir -p "$REREG_BACKUP"
   cp -a "$TEST_REPO/sql" "$REREG_BACKUP/sql"
@@ -786,9 +775,7 @@ _rereg_assert_script_has() {
   # --get-version's/--get-dir's own decision logic is covered by
   # 04-pgtle.bats's call_pgtle_function unit tests; this only proves
   # print-pgtle's DB-fallback path is wired correctly end-to-end.
-  if ! ensure_pgtle_extension; then
-    skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
-  fi
+  require_pgtle_extension
 
   local installed_version
   installed_version=$(psql -X -tAc "SELECT extversion FROM pg_extension WHERE extname = 'pg_tle';" | tr -d '[:space:]')

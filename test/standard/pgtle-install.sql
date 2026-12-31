@@ -65,9 +65,11 @@ SELECT is(
   'Extension should be created with default version 0.1.1'
 );
 
+-- Functions are looked up on search_path: pg_tle before 1.5.0 ignores the
+-- control file's schema and creates objects in the first search_path schema.
+
 -- Test 3: Verify int function exists in base version
 SELECT has_function(
-  'public',
   'pgxntool-test',
   ARRAY['int', 'int'],
   'int version of pgxntool-test function should exist in base version'
@@ -75,7 +77,6 @@ SELECT has_function(
 
 -- Test 4: Verify the bigint function exists in the default version
 SELECT has_function(
-  'public',
   'pgxntool-test',
   ARRAY['bigint', 'bigint'],
   'bigint version should exist in the default version 0.1.1'

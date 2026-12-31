@@ -93,6 +93,11 @@ setup() {
       out -f "$output"
     fi
     assert_success "pgtle-install tests failed for pg_tle version $version"
+    # A skipped test passes silently; a targeted run must run everything
+    if echo "$output" | grep -q '^ok .* # skip'; then
+      out -f "$output"
+      fail "pgtle-install tests skipped for pg_tle version $version"
+    fi
 
   done <<< "$versions"
 }

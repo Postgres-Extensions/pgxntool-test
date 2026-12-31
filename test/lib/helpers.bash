@@ -1219,7 +1219,8 @@ _PGTLE_VERSION_CHECKED=""
 #
 # Arguments:
 #   version (optional): Specific pg_tle version to install (e.g., "1.4.0")
-#                       If not provided, creates extension or updates to newest
+#                       If not provided, uses PGTLE_TARGET_VERSION when set, else
+#                       creates extension or updates to newest
 #
 # Behavior:
 #   - If no version specified:
@@ -1249,8 +1250,25 @@ reset_pgtle_cache() {
   _PGTLE_CURRENT_VERSION=""
 }
 
+# require_pgtle_extension
+# Like ensure_pgtle_extension, but when PGTLE_TARGET_VERSION is set a failure
+# fails the test instead of skipping it: a targeted run must not pass by
+# skipping everything.
+require_pgtle_extension() {
+  if ensure_pgtle_extension; then
+    return 0
+  fi
+  if [ -n "${PGTLE_TARGET_VERSION:-}" ]; then
+    echo "pg_tle ${PGTLE_TARGET_VERSION} is required but unavailable: $PGTLE_EXTENSION_ERROR" >&2
+    return 1
+  fi
+  skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"
+}
+
 ensure_pgtle_extension() {
-  local requested_version="${1:-}"
+  # PGTLE_TARGET_VERSION pins the version for a whole targeted run, so a
+  # no-argument call must not move pg_tle to the newest version.
+  local requested_version="${1:-${PGTLE_TARGET_VERSION:-}}"
   
   # First ensure PostgreSQL is available
   if ! check_postgres_available; then
@@ -1333,7 +1351,7 @@ ensure_pgtle_extension() {
       local update_error
       if ! update_error=$("$psql_path" -X -c "ALTER EXTENSION pg_tle UPDATE TO '$requested_version';" 2>&1); then
         # Update failed, may need to drop and recreate
-        if echo "$update_error" | grep -qi "version.*does not exist\|cannot.*update"; then
+        if echo "$update_error" | grep -qi "version.*does not exist\|cannot.*update\|no update path"; then
           # Version doesn't exist or can't update directly, drop and recreate
           local drop_error
           if ! drop_error=$("$psql_path" -X -c "DROP EXTENSION pg_tle CASCADE;" 2>&1); then
