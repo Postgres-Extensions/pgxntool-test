@@ -591,6 +591,10 @@ _rereg_assert_script_has() {
 @test "pgtle-install: the 1.0.0-1.4.0 file re-registers 'stable' alone without a false requires error" {
   # Runs the generated file directly, whatever pg_tle is installed.
   _rereg_start
+  # This file calls install_extension, which pg_tle before 1.4.0 can't do for a new default version.
+  if ! _pgtle_at_least 1.4.0; then
+    return 0
+  fi
   rm -f "$TEST_REPO"/sql/pgxntool-test--*.sql
   echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--stable.sql"
   _rereg_set_control default_version stable
@@ -686,7 +690,12 @@ _rereg_assert_script_has() {
   _rereg_set_control requires "plpgsql, hstore"
 
   _rereg_register fail
-  assert_contains "$output" "pgxntool-test--0.1.0--0.1.1.sql is already registered with different SQL"
+  if _pgtle_at_least 1.4.0; then
+    assert_contains "$output" "pgxntool-test--0.1.0--0.1.1.sql is already registered with different SQL"
+  else
+    # The 1.0.0-1.4.0 file checks 'requires' before the scripts
+    assert_contains "$output" "pgxntool-test is registered with requires"
+  fi
 
   PGXNTOOL_PGTLE_FORCE=yes _rereg_register
   local force_output="$output"
@@ -707,7 +716,7 @@ _rereg_assert_script_has() {
   psql -X -c "DROP EXTENSION IF EXISTS \"pgxntool-test\"; DROP EXTENSION IF EXISTS hstore;" >/dev/null
 }
 
-@test "pgtle-install: force keeps a changed default version script that the created extension depends on (pg_tle 1.3.2+)" {
+@test "pgtle-install: force keeps a changed default version script that the created extension depends on (pg_tle 1.0.2+)" {
   _rereg_start
   _rereg_register
   _rereg_create_extension
@@ -715,7 +724,7 @@ _rereg_assert_script_has() {
   echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--0.1.1.sql"
   _rereg_register fail
   PGXNTOOL_PGTLE_FORCE=yes _rereg_register
-  if _pgtle_at_least 1.3.2; then
+  if _pgtle_at_least 1.0.2; then
     assert_contains "$output" "pgxntool-test--0.1.1.sql: kept the registered SQL"
     run _rereg_script_text pgxntool-test--0.1.1.sql
     assert_success
