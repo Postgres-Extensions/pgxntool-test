@@ -3,8 +3,7 @@
  * Tests that pg_tle registration SQL files work correctly:
  * - CREATE EXTENSION works after registration
  * - Extension functions exist in base version
- * - Extension upgrades work
- * - Multiple versions can be created and upgraded
+ * (Upgrades from an older registered version are tested in pgtle-install.bats.)
  */
 
 -- No status messages
@@ -35,8 +34,8 @@ $$;
 SET search_path = tap, public;
 CREATE EXTENSION IF NOT EXISTS pgtap SCHEMA tap;
 
--- Declare test plan (9 tests total: 1 setup + 8 actual tests)
-SELECT plan(9);
+-- Declare test plan (6 tests total: 1 setup + 5 actual tests)
+SELECT plan(6);
 
 -- Ensure pg_tle extension exists
 SELECT lives_ok(
@@ -45,9 +44,15 @@ SELECT lives_ok(
 );
 
 /*
- * Test 1: Verify extension can be created after registration
- * (Registration is done by make run-pgtle, which should be run before this test)
+ * Registration is done by make run-pgtle, which should be run before this test.
+ * Create the extension at its default version, then check it.
  */
+SELECT lives_ok(
+  $lives_ok$DROP EXTENSION IF EXISTS "pgxntool-test" CASCADE; CREATE EXTENSION "pgxntool-test"$lives_ok$,
+  'should create extension at its default version'
+);
+
+-- Test 1: Verify the extension is installed
 SELECT has_extension(
   'pgxntool-test',
   'Extension should be available after registration'
@@ -68,53 +73,12 @@ SELECT has_function(
   'int version of pgxntool-test function should exist in base version'
 );
 
-/*
- * Test 4: Test extension upgrade
- * Drop and recreate at base version
- */
-SELECT lives_ok(
-  $lives_ok$DROP EXTENSION IF EXISTS "pgxntool-test" CASCADE$lives_ok$,
-  'should drop extension if it exists'
-);
-SELECT lives_ok(
-  $lives_ok$CREATE EXTENSION "pgxntool-test" VERSION '0.1.0'$lives_ok$,
-  'should create extension at version 0.1.0'
-);
-
--- Test 6: Verify current version is 0.1.0
-SELECT is(
-  (SELECT extversion FROM pg_extension WHERE extname = 'pgxntool-test'),
-  '0.1.0',
-  'Extension should start at version 0.1.0'
-);
-
--- Test 7: Verify bigint function does NOT exist in 0.1.0
-SELECT hasnt_function(
-  'public',
-  'pgxntool-test',
-  ARRAY['bigint', 'bigint'],
-  'bigint version should not exist in 0.1.0'
-);
-
--- Upgrade extension
-SELECT lives_ok(
-  $lives_ok$ALTER EXTENSION "pgxntool-test" UPDATE TO '0.1.1'$lives_ok$,
-  'should upgrade extension to 0.1.1'
-);
-
--- Test 8: Verify new version is 0.1.1
-SELECT is(
-  (SELECT extversion FROM pg_extension WHERE extname = 'pgxntool-test'),
-  '0.1.1',
-  'Extension upgraded successfully to 0.1.1'
-);
-
--- Test 9: Verify upgrade added bigint function
+-- Test 4: Verify the bigint function exists in the default version
 SELECT has_function(
   'public',
   'pgxntool-test',
   ARRAY['bigint', 'bigint'],
-  'bigint version should exist after upgrade to 0.1.1'
+  'bigint version should exist in the default version 0.1.1'
 );
 
 SELECT finish();

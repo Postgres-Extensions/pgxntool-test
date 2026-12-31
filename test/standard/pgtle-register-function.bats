@@ -34,8 +34,8 @@ setup() {
   assert_success
   local file=pg_tle/1.5.0+/vext.sql
 
-  # CREATE + 3 calls (2 versions, 1 upgrade) + DROP
-  [ "$(grep -c "pg_temp\.\"$DEFAULT_NAME\"(" "$file")" -eq 5 ]
+  # CREATE + 2 calls (default version, 1 upgrade) + DROP
+  [ "$(grep -c "pg_temp\.\"$DEFAULT_NAME\"(" "$file")" -eq 4 ]
   grep -q "^CREATE FUNCTION pg_temp\.\"$DEFAULT_NAME\"(" "$file"
   grep -q "^DROP FUNCTION pg_temp\.\"$DEFAULT_NAME\"(text, text, text);" "$file"
 }
@@ -46,7 +46,7 @@ setup() {
   local file=pg_tle/1.5.0+/vext.sql
 
   [ "$(grep -c "$DEFAULT_NAME" "$file")" -eq 0 ]
-  [ "$(grep -c "pg_temp\.\"my_name\"(" "$file")" -eq 5 ]
+  [ "$(grep -c "pg_temp\.\"my_name\"(" "$file")" -eq 4 ]
   grep -q "^CREATE FUNCTION pg_temp\.\"my_name\"(" "$file"
   grep -q "^DROP FUNCTION pg_temp\.\"my_name\"(text, text, text);" "$file"
 }
@@ -54,7 +54,7 @@ setup() {
 @test "PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME: empty means the default" {
   PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME= run "$SCRIPT" --extension vext --pgtle-version 1.5.0+
   assert_success
-  [ "$(grep -c "pg_temp\.\"$DEFAULT_NAME\"(" pg_tle/1.5.0+/vext.sql)" -eq 5 ]
+  [ "$(grep -c "pg_temp\.\"$DEFAULT_NAME\"(" pg_tle/1.5.0+/vext.sql)" -eq 4 ]
 }
 
 @test "PGXNTOOL_PGTLE_REGISTER_FUNCTION_NAME: leading digit, upper case, space and double quote are quoted correctly everywhere" {
@@ -62,7 +62,7 @@ setup() {
   assert_success
   local file=pg_tle/1.5.0+/vext.sql
 
-  [ "$(grep -c 'pg_temp\."1 My""Name"(' "$file")" -eq 5 ]
+  [ "$(grep -c 'pg_temp\."1 My""Name"(' "$file")" -eq 4 ]
   grep -q '^CREATE FUNCTION pg_temp\."1 My""Name"(' "$file"
   grep -q '^DROP FUNCTION pg_temp\."1 My""Name"(text, text, text);' "$file"
 }
