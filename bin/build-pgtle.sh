@@ -69,7 +69,12 @@ data=$(psql -X -tAc "SHOW data_directory") || exit 5
 if command -v pg_ctlcluster >/dev/null 2>&1 && [ -n "${PGCLUSTER:-}" ]; then
   $sudo_cmd pg_ctlcluster "${PGCLUSTER%%/*}" "${PGCLUSTER#*/}" restart || { echo "restart failed" >&2; exit 5; }
 else
-  $sudo_cmd pg_ctl -D "$data" -w restart || { echo "restart failed" >&2; exit 5; }
+  pg_ctl=$(pg_config --bindir)/pg_ctl
+  if [ "$(id -u)" -eq 0 ]; then
+    su postgres -c "'$pg_ctl' -D '$data' -w restart"
+  else
+    "$pg_ctl" -D "$data" -w restart
+  fi || { echo "restart failed" >&2; exit 5; }
 fi
 
 psql -X -c "CREATE EXTENSION IF NOT EXISTS pg_tle" >/dev/null \
