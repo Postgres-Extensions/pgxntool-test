@@ -29,6 +29,12 @@ src=${2:-$(mktemp -d)}
 sudo_cmd=
 [ "$(id -u)" -eq 0 ] || sudo_cmd=sudo
 
+# Build dependencies (flex for the GUC parser, krb5 headers for PostgreSQL's pgxs)
+if command -v apt-get >/dev/null 2>&1; then
+  $sudo_cmd apt-get update -qq && $sudo_cmd apt-get install -y -qq flex libkrb5-dev \
+    || { echo "installing build dependencies failed" >&2; exit 3; }
+fi
+
 git clone --quiet https://github.com/aws/pg_tle "$src/pg_tle" \
   || { echo "clone failed" >&2; exit 2; }
 git -C "$src/pg_tle" checkout --quiet "$tag" \
