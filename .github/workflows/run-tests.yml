@@ -241,7 +241,10 @@ jobs:
           set -o pipefail
           # Only the pg_tle suites; any skip is a failure, since a skipped
           # suite would pass without having tested this pg_tle version.
-          version=${PGTLE_TAG#v}
+          # A tag's extension version can differ from the tag (v1.3.1 ships 1.3.0)
+          version=$(psql -X -tAc "SELECT default_version FROM pg_available_extensions WHERE name = 'pg_tle'")
+          [ -n "$version" ]
+          echo "Testing pg_tle extension version $version (tag $PGTLE_TAG)"
           psql -X -c "DROP EXTENSION IF EXISTS pg_tle CASCADE"
           export PGTLE_TARGET_VERSION="$version"
           test/bats/bin/bats --tap test/standard/pgtle-install.bats test/standard/pgtle-register-function.bats | tee "$RUNNER_TEMP/pgtle-tap.txt"
