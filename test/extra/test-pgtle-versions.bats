@@ -67,6 +67,8 @@ setup() {
 
   while IFS= read -r version; do
     [ -z "$version" ] && continue
+    # pg_tle before 1.0.4 has no install_extension_version_sql, which the generated SQL needs
+    [ "$(printf '%s\n%s\n' 1.0.4 "$version" | sort -V | head -1)" = 1.0.4 ] || continue
 
     out -f "Running pgtle-install tests with pg_tle version: $version"
 
