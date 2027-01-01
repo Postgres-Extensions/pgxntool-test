@@ -350,8 +350,9 @@ _rereg_create_at_old_version() {
 
 @test "pgtle-install: a new default version registers a new 'requires' entry for a created extension" {
   # install_extension_version_sql doesn't touch control data, so the default
-  # version has to go through install_extension for this to land. pg_tle
-  # the 1.0.0-1.4.0 file doesn't do that, so pg_tle older than 1.4.0 gets an error instead.
+  # version has to go through install_extension for this to land. The
+  # 1.0.0-1.4.0 file doesn't do that, so pg_tle older than 1.4.0 gets an
+  # error instead.
   _rereg_start
   _rereg_register
   _rereg_create_extension
@@ -434,7 +435,7 @@ _rereg_create_at_old_version() {
   _rereg_register
 
   _rereg_set_control schema pgxntool_test_s2
-  # Older pg_tle has no schema parameter, so the generated SQL can't check it.
+  # pg_tle before 1.5.0 has no schema argument, so the generated SQL can't check it.
   run make pgtle
   assert_success
   if _pgtle_at_least 1.5.0; then
@@ -640,7 +641,7 @@ _rereg_assert_script_has() {
   assert_success
   run psql -X -v ON_ERROR_STOP=1 -f "$f"
   if ! _pgtle_at_least 1.1.0; then
-    # Before 1.1.0 install_extension can't add a second version of a registered extension
+    # Before 1.1.0 install_extension fails once the extension is registered
     assert_failure
     assert_contains "$output" "already installed"
     return
