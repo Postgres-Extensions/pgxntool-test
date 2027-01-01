@@ -67,8 +67,10 @@ setup() {
 
   while IFS= read -r version; do
     [ -z "$version" ] && continue
-    # pg_tle before 1.0.4 has no install_extension_version_sql, which the generated SQL needs
-    [ "$(printf '%s\n%s\n' 1.0.4 "$version" | sort -V | head -1)" = 1.0.4 ] || continue
+    # Only the SQL of an old version is installed here; the library stays the newest, so
+    # behavior that changed in the library before 1.1.0 (install_extension adding a second
+    # version) can't be reproduced. CI builds real releases below 1.1.0.
+    [ "$(printf '%s\n%s\n' 1.1.0 "$version" | sort -V | head -1)" = 1.1.0 ] || continue
 
     out -f "Running pgtle-install tests with pg_tle version: $version"
 
