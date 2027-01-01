@@ -34,7 +34,7 @@ $$;
 SET search_path = tap, public;
 CREATE EXTENSION IF NOT EXISTS pgtap SCHEMA tap;
 
--- Declare test plan (6 tests total: 1 setup + 5 actual tests)
+-- Declare test plan (6 tests total: 2 setup + 4 actual tests)
 SELECT plan(6);
 
 -- Ensure pg_tle extension exists

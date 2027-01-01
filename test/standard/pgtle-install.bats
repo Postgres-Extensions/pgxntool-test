@@ -351,7 +351,7 @@ _rereg_create_at_old_version() {
 @test "pgtle-install: a new default version registers a new 'requires' entry for a created extension" {
   # install_extension_version_sql doesn't touch control data, so the default
   # version has to go through install_extension for this to land. pg_tle
-  # older than 1.4.0 can't do that, so there it is an error instead.
+  # the 1.0.0-1.4.0 file doesn't do that, so pg_tle older than 1.4.0 gets an error instead.
   _rereg_start
   _rereg_register
   _rereg_create_extension
@@ -499,7 +499,7 @@ _rereg_assert_script_has() {
 
   _rereg_set_control requires "plpgsql, pgxntool_test_other"
   if ! _pgtle_at_least 1.4.0; then
-    # install_extension can't refresh requires there, so the error stays
+    # The 1.0.0-1.4.0 file doesn't refresh requires, so the error stays
     _rereg_register fail
     assert_contains "$output" "pgxntool-test is registered with requires"
     return
@@ -569,6 +569,9 @@ _rereg_assert_script_has() {
   run _rereg_script_text "pgxntool-test--0.1.0.sql"
   assert_success
   local before="$output"
+  run psql -X -tAc "SELECT to_regprocedure('public.\"pgxntool-test\"(bigint, bigint)') IS NOT NULL;"
+  assert_success
+  [ "$output" = f ]
 
   # A changed 0.1.0 file is neither compared nor replaced, and no 0.1.0 call appears.
   echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--0.1.0.sql"
@@ -608,7 +611,7 @@ _rereg_assert_script_has() {
   assert_success
   _rereg_assert_script_has "pgxntool-test--stable.sql" "changed"
 
-  # The file can't refresh requires, so a listed default keeps that error
+  # The file doesn't refresh requires, so a listed default keeps that error
   echo "-- changed again" >> "$TEST_REPO/sql/pgxntool-test--stable.sql"
   _rereg_set_control requires "plpgsql, pgxntool_test_third"
   run make pgtle PGXNTOOL_PGTLE_VERSION=1.0.0-1.4.0
@@ -621,10 +624,6 @@ _rereg_assert_script_has() {
 @test "pgtle-install: the 1.4.0-1.5.0 file re-registers 'stable' when the extension isn't created" {
   # Runs the generated file directly, whatever pg_tle is installed.
   _rereg_start
-  # This file calls install_extension, which is not available before pg_tle 1.4.0.
-  if ! _pgtle_at_least 1.4.0; then
-    return 0
-  fi
   rm -f "$TEST_REPO"/sql/pgxntool-test--*.sql
   echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--stable.sql"
   _rereg_set_control default_version stable
@@ -640,6 +639,12 @@ _rereg_assert_script_has() {
   run make pgtle PGXNTOOL_PGTLE_VERSION=1.4.0-1.5.0
   assert_success
   run psql -X -v ON_ERROR_STOP=1 -f "$f"
+  if ! _pgtle_at_least 1.1.0; then
+    # Before 1.1.0 install_extension can't add a second version of a registered extension
+    assert_failure
+    assert_contains "$output" "already installed"
+    return
+  fi
   assert_success
   _rereg_assert_script_has "pgxntool-test--stable.sql" "changed"
 }
@@ -716,7 +721,7 @@ _rereg_assert_script_has() {
   psql -X -c "DROP EXTENSION IF EXISTS \"pgxntool-test\"; DROP EXTENSION IF EXISTS hstore;" >/dev/null
 }
 
-@test "pgtle-install: force keeps a changed default version script that the created extension depends on (pg_tle 1.0.2+)" {
+@test "pgtle-install: force keeps a changed default version script that the created extension depends on" {
   _rereg_start
   _rereg_register
   _rereg_create_extension
@@ -724,14 +729,10 @@ _rereg_assert_script_has() {
   echo "-- changed" >> "$TEST_REPO/sql/pgxntool-test--0.1.1.sql"
   _rereg_register fail
   PGXNTOOL_PGTLE_FORCE=yes _rereg_register
-  if _pgtle_at_least 1.0.2; then
-    assert_contains "$output" "pgxntool-test--0.1.1.sql: kept the registered SQL"
-    run _rereg_script_text pgxntool-test--0.1.1.sql
-    assert_success
-    [[ "$output" != *"-- changed"* ]]
-  else
-    _rereg_assert_script_has "pgxntool-test--0.1.1.sql" "changed"
-  fi
+  assert_contains "$output" "pgxntool-test--0.1.1.sql: kept the registered SQL"
+  run _rereg_script_text pgxntool-test--0.1.1.sql
+  assert_success
+  [[ "$output" != *"-- changed"* ]]
 }
 
 @test "pgtle-install: the 1.0.0-1.4.0 file with force warns instead of erroring on a changed 'requires', and registers the new version" {

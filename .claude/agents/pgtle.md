@@ -40,11 +40,11 @@ pg_tle is a PostgreSQL extension framework that:
 | 1.2.0 | 11-17 | Client authentication hooks |
 | 1.3.x | 11-17 | Cluster-wide passcheck, UUID examples |
 | **1.4.0** | 11-17 | Custom alignment/storage, enhanced warnings, **`pgtle.uninstall_extension()` added** |
-| **1.5.0+** | **12-17** | **Schema parameter (BREAKING)**, dropped PG 11 |
+| **1.5.0+** | **12-17** | **Optional `schema` argument to `install_extension`**, dropped PG 11 |
 
 **Key API boundaries**:
 - **1.4.0**: Added `pgtle.uninstall_extension()` - versions before this cannot uninstall
-- **1.5.0**: Changed `pgtle.install_extension()` signature - added required `schema` parameter
+- **1.5.0**: `pgtle.install_extension()` gained an optional `schema` argument (`DEFAULT NULL`)
 
 **CRITICAL**: PostgreSQL 13 and below do NOT support pg_tle in RDS/Aurora.
 

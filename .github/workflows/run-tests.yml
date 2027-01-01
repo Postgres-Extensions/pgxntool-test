@@ -176,7 +176,7 @@ jobs:
       matrix:
         include:
           - {pgtle: v1.0.4, pg: 15}
-          - {pgtle: v1.3.1, pg: 15}
+          - {pgtle: v1.1.0, pg: 15}
           - {pgtle: v1.3.4, pg: 16}
           - {pgtle: v1.4.0, pg: 16}
           - {pgtle: v1.5.2, pg: 18}
@@ -241,7 +241,7 @@ jobs:
           set -o pipefail
           # Only the pg_tle suites; any skip is a failure, since a skipped
           # suite would pass without having tested this pg_tle version.
-          # A tag's extension version can differ from the tag (v1.3.1 ships 1.3.0)
+          # A tag can ship a different extension version than its name (tag v1.3.1 ships 1.3.0)
           version=$(psql -X -tAc "SELECT default_version FROM pg_available_extensions WHERE name = 'pg_tle'")
           [ -n "$version" ]
           echo "Testing pg_tle extension version $version (tag $PGTLE_TAG)"
