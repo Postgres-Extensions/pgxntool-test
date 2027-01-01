@@ -236,7 +236,9 @@ jobs:
         working-directory: pgxntool-test
         env:
           PGXNBRANCH: ${{ inputs.pgxntool-branch }}
+        shell: bash
         run: |
+          set -o pipefail
           # Only the pg_tle suites; any skip is a failure, since a skipped
           # suite would pass without having tested this pg_tle version.
           version=${PGTLE_TAG#v}

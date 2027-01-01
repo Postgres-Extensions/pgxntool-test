@@ -591,10 +591,6 @@ _rereg_assert_script_has() {
 @test "pgtle-install: the 1.0.0-1.4.0 file re-registers 'stable' alone without a false requires error" {
   # Runs the generated file directly, whatever pg_tle is installed.
   _rereg_start
-  # This file calls install_extension, which pg_tle before 1.4.0 can't do for a new default version.
-  if ! _pgtle_at_least 1.4.0; then
-    return 0
-  fi
   rm -f "$TEST_REPO"/sql/pgxntool-test--*.sql
   echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--stable.sql"
   _rereg_set_control default_version stable
@@ -625,6 +621,10 @@ _rereg_assert_script_has() {
 @test "pgtle-install: the 1.4.0-1.5.0 file re-registers 'stable' when the extension isn't created" {
   # Runs the generated file directly, whatever pg_tle is installed.
   _rereg_start
+  # This file calls install_extension, which is not available before pg_tle 1.4.0.
+  if ! _pgtle_at_least 1.4.0; then
+    return 0
+  fi
   rm -f "$TEST_REPO"/sql/pgxntool-test--*.sql
   echo "SELECT 1;" > "$TEST_REPO/sql/pgxntool-test--stable.sql"
   _rereg_set_control default_version stable
