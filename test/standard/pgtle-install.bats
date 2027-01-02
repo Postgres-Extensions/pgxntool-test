@@ -211,7 +211,7 @@ setup() {
   # must fall back to pgtle.sh --get-version to detect the installed pg_tle
   # version, then select and print that version's directory content.
   # --get-version's/--get-dir's own decision logic is covered by
-  # 04-pgtle.bats's call_pgtle_function unit tests; this only proves
+  # 04-pgtle.bats's _call_pgtle_function unit tests; this only proves
   # print-pgtle's DB-fallback path is wired correctly end-to-end.
   if ! ensure_pgtle_extension; then
     skip "pg_tle extension cannot be created: $PGTLE_EXTENSION_ERROR"

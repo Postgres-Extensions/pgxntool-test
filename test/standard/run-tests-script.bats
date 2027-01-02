@@ -28,8 +28,8 @@ teardown() {
   rm -rf "/tmp/pgxntool-test-logs$(cd "$WORK" && pwd | sed 's/\//_/g')"
 }
 
-# use_stub <command> <exit_code> [stdout_text] -- shadow <command> on PATH
-use_stub() {
+# _use_stub <command> <exit_code> [stdout_text] -- shadow <command> on PATH
+_use_stub() {
   local name="$1"
   shift
   mkdir -p "$BATS_TEST_TMPDIR/bin"
@@ -38,7 +38,7 @@ use_stub() {
 }
 
 @test "run-tests.sh: non-zero exit with no TAP output fails with the command's own code (#95)" {
-  use_stub make 2 "boom"
+  _use_stub make 2 "boom"
 
   run "$RUN_TESTS" test-all
   assert_failure_with_status 2
@@ -50,7 +50,7 @@ use_stub() {
 }
 
 @test "run-tests.sh: exit 0 with no tests fails and exits 1" {
-  use_stub make 0
+  _use_stub make 0
 
   run "$RUN_TESTS" test-all
   assert_failure_with_status 1
@@ -60,7 +60,7 @@ use_stub() {
 }
 
 @test "run-tests.sh: non-zero exit with only ok lines fails and passes the code through" {
-  use_stub make 7 $'1..2\nok 1 a\nok 2 b'
+  _use_stub make 7 $'1..2\nok 1 a\nok 2 b'
 
   run "$RUN_TESTS" test-all
   assert_failure_with_status 7
@@ -70,7 +70,7 @@ use_stub() {
 }
 
 @test "run-tests.sh: not ok lines fail the run and are listed under FAILURES" {
-  use_stub make 0 $'1..2\nok 1 a\nnot ok 2 b'
+  _use_stub make 0 $'1..2\nok 1 a\nnot ok 2 b'
 
   run "$RUN_TESTS" test-all
   assert_failure_with_status 1
@@ -80,7 +80,7 @@ use_stub() {
 }
 
 @test "run-tests.sh: TAP plan/count mismatch fails" {
-  use_stub make 0 $'1..3\nok 1 a\nok 2 b'
+  _use_stub make 0 $'1..3\nok 1 a\nok 2 b'
 
   run "$RUN_TESTS" test-all
   assert_failure_with_status 1
@@ -89,14 +89,14 @@ use_stub() {
 }
 
 @test "run-tests.sh: PASS and PASS_WITH_SKIPS exit 0 with no REASON line" {
-  use_stub make 0 $'1..2\nok 1 a\nok 2 b # skip why'
+  _use_stub make 0 $'1..2\nok 1 a\nok 2 b # skip why'
 
   run "$RUN_TESTS" test-all
   assert_success
   assert_contains "$output" "STATUS: PASS_WITH_SKIPS"
   assert_not_contains "$output" "REASON:"
 
-  use_stub make 0 $'1..2\nok 1 a\nok 2 b'
+  _use_stub make 0 $'1..2\nok 1 a\nok 2 b'
 
   run "$RUN_TESTS" test-all
   assert_success
@@ -107,7 +107,7 @@ use_stub() {
 
 @test "run-tests.sh: .bats path runs 'make test/bats/bin/bats' first and reports either failure" {
   # Stub make fails: bats must not run and make's code is passed through
-  use_stub make 4 "submodule trouble"
+  _use_stub make 4 "submodule trouble"
   mkdir -p "$WORK/test/bats/bin"
   make_stub_script "work/test/bats/bin/bats" 0 $'1..1\nok 1 a' "$WORK/bats-ran" > /dev/null
 
@@ -118,7 +118,7 @@ use_stub() {
   assert_file_not_exists "$WORK/bats-ran"
 
   # Stub make succeeds: bats exiting non-zero without TAP fails with its code
-  use_stub make 0
+  _use_stub make 0
   make_stub_script "work/test/bats/bin/bats" 3 > /dev/null
 
   run "$RUN_TESTS" some.bats
@@ -128,7 +128,7 @@ use_stub() {
 }
 
 @test "run-tests.sh: extra arguments reach bats literally, not as shell syntax" {
-  use_stub make 0
+  _use_stub make 0
   mkdir -p "$WORK/test/bats/bin"
   cat > "$WORK/test/bats/bin/bats" <<'EOF'
 #!/usr/bin/env bash

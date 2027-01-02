@@ -33,14 +33,14 @@ setup() {
 }
 
 # Record $2 as test $1's pg_regress output file.
-write_results() {
+_write_results() {
   printf '%s\n' "$2" > "$TESTOUT/results/$1.out"
 }
 
 # Append the regression.diffs block pg_regress would write for test $1: the
 # "diff <opts> <expected> <results>" header, the ---/+++ file lines, then $2
 # as the diff body (hunk headers included).
-append_diff_block() {
+_append_diff_block() {
   local name=$1 body=$2
   {
     printf 'diff -U3 %s %s\n' "$TESTOUT/expected/$name.out" "$TESTOUT/results/$name.out"
@@ -51,7 +51,7 @@ append_diff_block() {
 }
 
 @test "verify-results-pgtap.sh: passes on all-ok output with no regression.diffs" {
-  write_results passing '1..1
+  _write_results passing '1..1
 ok 1'
 
   run "$SCRIPT" "$TESTOUT"
@@ -63,9 +63,9 @@ ok 1'
   # one, so pg_regress always reports a difference against it: a single
   # "@@ -0,0" hunk. That is unwinnable to block on -- creating that first
   # expected file is what `make results` is for.
-  write_results newtest '1..1
+  _write_results newtest '1..1
 ok 1'
-  append_diff_block newtest '@@ -0,0 +1,2 @@
+  _append_diff_block newtest '@@ -0,0 +1,2 @@
 +1..1
 +ok 1'
 
@@ -76,9 +76,9 @@ ok 1'
 }
 
 @test "verify-results-pgtap.sh: still blocks a real mismatch against an existing baseline" {
-  write_results oldtest '1..1
+  _write_results oldtest '1..1
 ok 1'
-  append_diff_block oldtest '@@ -1,2 +1,2 @@
+  _append_diff_block oldtest '@@ -1,2 +1,2 @@
  1..1
 -ok 1 - renamed
 +ok 1'
@@ -91,14 +91,14 @@ ok 1'
 }
 
 @test "verify-results-pgtap.sh: a real mismatch still blocks alongside a brand-new test" {
-  write_results newtest '1..1
+  _write_results newtest '1..1
 ok 1'
-  append_diff_block newtest '@@ -0,0 +1,2 @@
+  _append_diff_block newtest '@@ -0,0 +1,2 @@
 +1..1
 +ok 1'
-  write_results oldtest '1..1
+  _write_results oldtest '1..1
 ok 1'
-  append_diff_block oldtest '@@ -1,2 +1,2 @@
+  _append_diff_block oldtest '@@ -1,2 +1,2 @@
  1..1
 -ok 1 - renamed
 +ok 1'
@@ -118,10 +118,10 @@ ok 1'
   # inside an \i'd file (setup.sql/finish.sql, which every pgxntool test
   # sources) carries a "psql:<file>:<line>: " prefix -- a column-anchored
   # match would sail straight past the second.
-  write_results errtest '1..2
+  _write_results errtest '1..2
 ok 1
 ERROR:  42P01: relation "nope" does not exist'
-  append_diff_block errtest '@@ -0,0 +1,3 @@
+  _append_diff_block errtest '@@ -0,0 +1,3 @@
 +1..2
 +ok 1
 +ERROR:  42P01: relation "nope" does not exist'
@@ -131,10 +131,10 @@ ERROR:  42P01: relation "nope" does not exist'
   assert_contains "$output" "errtest.out"
 
   rm -f "$TESTOUT/regression.diffs"
-  write_results errtest '1..2
+  _write_results errtest '1..2
 ok 1
 psql:test/pgxntool/setup.sql:3: ERROR:  42P01: relation "nope" does not exist'
-  append_diff_block errtest '@@ -0,0 +1,3 @@
+  _append_diff_block errtest '@@ -0,0 +1,3 @@
 +1..2
 +ok 1
 +psql:test/pgxntool/setup.sql:3: ERROR:  42P01: relation "nope" does not exist'
@@ -149,9 +149,9 @@ psql:test/pgxntool/setup.sql:3: ERROR:  42P01: relation "nope" does not exist'
   # error message does not, and isn't at the start of a line or after ": ".
   # Without that distinction a legitimately-passing new test could never have
   # its first expected output created.
-  write_results described '1..1
+  _write_results described '1..1
 ok 1 - raises ERROR: division by zero'
-  append_diff_block described '@@ -0,0 +1,2 @@
+  _append_diff_block described '@@ -0,0 +1,2 @@
 +1..1
 +ok 1 - raises ERROR: division by zero'
 
@@ -164,9 +164,9 @@ ok 1 - raises ERROR: division by zero'
 @test "verify-results-pgtap.sh: classifies by unprefixed headers, not by diffed content" {
   # Every content line in a diff carries a ' ', '+' or '-' prefix, so output
   # that itself contains block or hunk headers must not be mistaken for one.
-  write_results tricky '1..1
+  _write_results tricky '1..1
 ok 1'
-  append_diff_block tricky '@@ -0,0 +1,4 @@
+  _append_diff_block tricky '@@ -0,0 +1,4 @@
 +diff -U3 a.out b.out
 +@@ -1,2 +1,2 @@
 +1..1
@@ -180,9 +180,9 @@ ok 1'
 @test "verify-results-pgtap.sh: a deleted '-- comment' line doesn't read as a file header" {
   # A removed "-- comment" renders as "--- comment", which is why the
   # classification keys on "diff "/"@@ " lines rather than the ---/+++ pair.
-  write_results commented '1..1
+  _write_results commented '1..1
 ok 1'
-  append_diff_block commented '@@ -1,3 +1,2 @@
+  _append_diff_block commented '@@ -1,3 +1,2 @@
  1..1
 --- vi: expandtab ts=2 sw=2
 +ok 1'
@@ -198,7 +198,7 @@ ok 1'
   # base.mk's `.IGNORE: installcheck` lets `make results` reach here anyway.
   # results/ then holds whatever an earlier run left, so passing this would
   # bless stale output.
-  write_results stale '1..1
+  _write_results stale '1..1
 ok 1'
   : > "$TESTOUT/regression.diffs"
 
@@ -211,18 +211,18 @@ ok 1'
   # Two fail-closed shapes that aren't a clean no-baseline block: a header
   # with no hunks at all (what a pre-12 context diff looks like here), and a
   # block that only partly diffed against an empty file.
-  write_results nohunk '1..1
+  _write_results nohunk '1..1
 ok 1'
-  append_diff_block nohunk ''
+  _append_diff_block nohunk ''
 
   run "$SCRIPT" "$TESTOUT"
   assert_failure_with_status 1
   assert_contains "$output" "nohunk.out"
 
   rm -f "$TESTOUT/regression.diffs"
-  write_results mixed '1..1
+  _write_results mixed '1..1
 ok 1'
-  append_diff_block mixed '@@ -0,0 +1,1 @@
+  _append_diff_block mixed '@@ -0,0 +1,1 @@
 +1..1
 @@ -3,1 +4,1 @@
 -was here
@@ -237,9 +237,9 @@ ok 1'
   # The whole file has to fail closed, not just refuse to classify: a block
   # that reads as blessable is no reason to ignore text after it that fits no
   # part of the diff format.
-  write_results newtest '1..1
+  _write_results newtest '1..1
 ok 1'
-  append_diff_block newtest '@@ -0,0 +1,2 @@
+  _append_diff_block newtest '@@ -0,0 +1,2 @@
 +1..1
 +ok 1'
   printf 'diff: /nonexistent: No such file or directory\n' >> "$TESTOUT/regression.diffs"
@@ -252,7 +252,7 @@ ok 1'
   # Treating it as junk would block a legitimate first bless of any test
   # whose output doesn't end in a newline.
   rm -f "$TESTOUT/regression.diffs"
-  append_diff_block newtest '@@ -0,0 +1,2 @@
+  _append_diff_block newtest '@@ -0,0 +1,2 @@
 +1..1
 +ok 1
 \ No newline at end of file'
@@ -263,7 +263,7 @@ ok 1'
 }
 
 @test "verify-results-pgtap.sh: blocks on regression.diffs content it cannot classify" {
-  write_results passing '1..1
+  _write_results passing '1..1
 ok 1'
   printf 'truncated junk with no diff header\n' > "$TESTOUT/regression.diffs"
 
@@ -281,7 +281,7 @@ ok 1'
 }
 
 @test "verify-results-pgtap.sh: detects a pgtap failure" {
-  write_results failing '1..2
+  _write_results failing '1..2
 ok 1
 not ok 2 - broken'
 
@@ -292,7 +292,7 @@ not ok 2 - broken'
 }
 
 @test "verify-results-pgtap.sh: ignores a TODO failure" {
-  write_results todo '1..1
+  _write_results todo '1..1
 not ok 1 - known issue # TODO fix later'
 
   run "$SCRIPT" "$TESTOUT"
@@ -300,7 +300,7 @@ not ok 1 - known issue # TODO fix later'
 }
 
 @test "verify-results-pgtap.sh: detects a pgtap plan mismatch" {
-  write_results planned '1..3
+  _write_results planned '1..3
 ok 1
 ok 2
 # Looks like you planned 3 tests but ran 2'

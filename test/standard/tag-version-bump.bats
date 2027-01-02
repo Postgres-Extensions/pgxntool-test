@@ -199,12 +199,12 @@ EOF
 # ============================================================================
 
 # Rides on the repo setup_file built.
-setup_foundation_repo() {
+_setup_foundation_repo() {
   assert_cd "$TEST_REPO"
 }
 
 @test "make -n post-tag-version-bump: invocation is shown, re-valued based on the override variable" {
-  setup_foundation_repo
+  _setup_foundation_repo
 
   # Default: placeholder "stable"
   run make -n post-tag-version-bump
@@ -218,7 +218,7 @@ setup_foundation_repo() {
 }
 
 @test "make -n tag / post-tag-version-bump: both run the tree-is-clean check" {
-  setup_foundation_repo
+  _setup_foundation_repo
 
   run make -n tag
   assert_success
@@ -234,7 +234,7 @@ setup_foundation_repo() {
 # ============================================================================
 
 @test "make post-tag-version-bump: stub is invoked" {
-  setup_foundation_repo
+  _setup_foundation_repo
 
   local marker="$BATS_TEST_TMPDIR/invoked"
   local stub=$(make_stub_script post-tag-stub 0 "" "$marker")
@@ -245,7 +245,7 @@ setup_foundation_repo() {
 }
 
 @test "make post-tag-version-bump: refuses to run against a dirty working tree" {
-  setup_foundation_repo
+  _setup_foundation_repo
 
   echo "-- unrelated uncommitted change" >> sql/pgxntool-test.sql
   run make post-tag-version-bump
@@ -263,7 +263,7 @@ setup_foundation_repo() {
 # Must stay the last test in this file: it commits the bump, leaving
 # default_version = 'stable' in the shared environment.
 @test "make post-tag-version-bump: real script bumps default_version and freezes the current version's SQL file" {
-  setup_foundation_repo
+  _setup_foundation_repo
 
   git ls-files --error-unmatch sql/pgxntool-test--0.1.1.sql >/dev/null
   local released

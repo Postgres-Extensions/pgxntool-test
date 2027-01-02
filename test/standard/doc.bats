@@ -13,7 +13,7 @@
 load ../lib/helpers
 
 # Helper function to get HTML files (excluding other.html)
-get_html() {
+_get_html() {
   local other_html="$1"
   # OK to fail: ls returns non-zero if no files match, which is a valid state
   local html_files=$(cd "$TEST_DIR/doc_repo" && ls doc/*.html 2>/dev/null || echo)
@@ -40,7 +40,7 @@ get_html() {
 }
 
 # Helper function to check HTML matches expected
-check_html() {
+_check_html() {
   local html="$1"
   local expected="$2"
 
@@ -93,17 +93,17 @@ setup() {
   run env ASCIIDOC_EXTS='asc' make html
   assert_success
 
-  local html=$(get_html "other.html")
+  local html=$(_get_html "other.html")
   local expected='doc/adoc_doc.html
 doc/asc_doc.html
 doc/asciidoc_doc.html'
 
-  check_html "$html" "$expected"
+  _check_html "$html" "$expected"
 
   # Clean up after ourselves
   run env ASCIIDOC_EXTS='asc' make docclean
   assert_success
-  local html_after=$(get_html "other.html")
+  local html_after=$(_get_html "other.html")
   [ -z "$html_after" ]
 }
 
@@ -115,7 +115,7 @@ doc/asciidoc_doc.html'
   # Don't check status - we're testing that HTML files aren't created, not that install succeeds
 
   # Check no HTML files were created (except other.html which is pre-existing)
-  local html=$(get_html "other.html")
+  local html=$(_get_html "other.html")
   [ -z "$html" ]
 }
 
@@ -144,21 +144,21 @@ doc/asciidoc_doc.html'
   # Don't check status - we're testing that HTML files are created, not that tests pass
 
   # Check HTML files were created
-  local html=$(get_html "other.html")
-  check_html "$html" "$expected"
+  local html=$(_get_html "other.html")
+  _check_html "$html" "$expected"
 }
 
 @test "make clean does not remove documentation" {
   cd "$TEST_DIR/doc_repo"
 
   # Get HTML before clean
-  local html_before=$(get_html "other.html")
+  local html_before=$(_get_html "other.html")
 
   # Run make clean
   make clean >/dev/null 2>&1
 
   # Check HTML still exists
-  local html_after=$(get_html "other.html")
+  local html_after=$(_get_html "other.html")
   [ "$html_before" = "$html_after" ]
 }
 
@@ -168,14 +168,14 @@ doc/asciidoc_doc.html'
   # Ensure docs exist
   run make html
   assert_success
-  local html_before=$(get_html "other.html")
+  local html_before=$(_get_html "other.html")
   [ -n "$html_before" ]
 
   # Run make docclean
   make docclean >/dev/null 2>&1
 
   # Check HTML files are gone
-  local html_after=$(get_html "other.html")
+  local html_after=$(_get_html "other.html")
   [ -z "$html_after" ]
 }
 
