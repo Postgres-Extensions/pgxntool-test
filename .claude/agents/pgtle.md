@@ -49,7 +49,7 @@ Which pg_tle versions get which generated file, where the ranges split and why, 
 
 ### AWS RDS pg_tle Availability
 
-pg_tle is available on RDS for PostgreSQL 13.12+, 14.5+, 15.2+, 16.1+, 17.1+ and 18.1+ [^aws-ug]. Which pg_tle version each RDS minor release ships is listed per minor release in the RDS release notes [^aws-rn] (for example 15.2 ships 1.0.1 and 15.20 ships 1.5.2); check there rather than assuming a version from the PostgreSQL version. The AWS pages checked do not address Aurora PostgreSQL.
+pg_tle is available on RDS for PostgreSQL 13.12+, 14.5+, 15.2+, 16.1+, 17.1+ and 18.1+ [^aws-ug]. Which pg_tle version each RDS minor release ships is listed per minor release in the RDS release notes [^aws-rn] (for example 15.3 ships 1.0.1 and 15.20 ships 1.5.2). The release-notes tables show pg_tle only from 13.12-R2 and 14.6 (13.12 and 14.5 show N/A), and from 15.2-R2 on 15.x; check there rather than assuming a version from the PostgreSQL version. The AWS pages checked do not address Aurora PostgreSQL.
 
 [^aws-ug]: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_trusted_language_extension.html (checked 2027-01-02)
 [^aws-rn]: https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-extensions.html (checked 2027-01-02)
