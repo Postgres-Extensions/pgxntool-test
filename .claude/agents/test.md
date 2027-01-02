@@ -274,6 +274,8 @@ Tests set these automatically (from `tests/helpers.bash`):
 - `validate_exact_distribution_contents()` - Compare distribution against manifest
 - `get_distribution_files()` - Extract file list from distribution
 
+**Naming helper functions**: never name a test helper `bats_*` or `_bats_*`, because bats-core's own functions use those prefixes and a same-named helper would override them. Shared helpers in `test/lib/*.bash` have no prefix (`setup_topdir`, `create_env`, `load_test_env`). A helper private to one `.bats` file may start with `_` (example: `_repo_path` in `test/standard/concurrent-make-test.bats`); bats defines no rule for this, and several `.bats` files also define unprefixed helpers.
+
 ---
 
 ## Common Test Scenarios
