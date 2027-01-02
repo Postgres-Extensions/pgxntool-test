@@ -47,19 +47,12 @@ What each pg_tle version added (checked against pg_tle's source per tag):
 
 Which pg_tle versions get which generated file, where the ranges split and why, and what each file registers are documented in `../pgxntool/pgtle_versions.md`, the header of `../pgxntool/pgtle.sh`, and the pg_tle sections of `../pgxntool/README.asc`. Read them there; this file does not restate them.
 
-**CRITICAL**: PostgreSQL 13 and below do NOT support pg_tle in RDS/Aurora.
+### AWS RDS pg_tle Availability
 
-### AWS RDS/Aurora pg_tle Availability
+pg_tle is available on RDS for PostgreSQL 13.12+, 14.5+, 15.2+, 16.1+, 17.1+ and 18.1+ [^aws-ug]. Which pg_tle version each RDS minor release ships is listed per minor release in the RDS release notes [^aws-rn] (for example 15.2 ships 1.0.1 and 15.20 ships 1.5.2); check there rather than assuming a version from the PostgreSQL version. The AWS pages checked do not address Aurora PostgreSQL.
 
-| PostgreSQL Version | pg_tle Version |
-|-------------------|----------------|
-| 14.5-14.12 | 1.0.1 - 1.3.4 |
-| 14.13+ | 1.4.0 |
-| 15.2-15.7 | 1.0.1 - 1.4.0 |
-| 15.8+ | 1.4.0 |
-| 16.1-16.2 | 1.2.0 - 1.3.4 |
-| 16.3+ | 1.4.0 |
-| 17.4+ | 1.4.0 |
+[^aws-ug]: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_trusted_language_extension.html (checked 2027-01-02)
+[^aws-rn]: https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-extensions.html (checked 2027-01-02)
 
 ## Core API Functions
 
@@ -89,7 +82,7 @@ Which pg_tle versions get which generated file, where the ranges split and why, 
 
 **`pgtle.uninstall_extension(name, [version])`**
 - Removes a registered extension, or with a version just that version
-- With a version, it refuses to remove the default version while other versions exist
+- With a version, it removes just that version (from 1.0.4 on it refuses to remove the default version while other versions exist; in 1.0.0-1.0.3 it is a plain drop of the matching version functions)
 
 **`pgtle.uninstall_update_path(name, fromvers, tovers)`**
 - Removes an upgrade path
