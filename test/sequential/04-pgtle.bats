@@ -253,7 +253,7 @@ teardown_file() {
   # PGXNTOOL_PGTLE_TARGET_VERSION to pgtle.sh --get-dir and print that
   # directory's file verbatim. get_version_dir's own decision logic (which
   # directory a version maps to) is already covered by the
-  # call_pgtle_function unit tests below; this only proves print-pgtle
+  # _call_pgtle_function unit tests below; this only proves print-pgtle
   # wires the version through and prints the right content.
   # --separate-stderr: pgtle.sh's own progress messages (from the 'pgtle'
   # prerequisite target) go to stderr, so the default merged-output mode
@@ -402,7 +402,7 @@ teardown_file() {
 }
 
 # Helper function to test internal pgtle.sh functions
-call_pgtle_function() {
+_call_pgtle_function() {
   local func_name="$1"
   shift
   "$TEST_REPO/pgxntool/pgtle.sh" --test-function "$func_name" "$@"
@@ -410,131 +410,131 @@ call_pgtle_function() {
 
 @test "pgtle: parse_version handles numeric versions" {
   # Standard semantic version
-  run call_pgtle_function parse_version "1.5.0"
+  run _call_pgtle_function parse_version "1.5.0"
   assert_success
   [ "$output" = "1.5.0" ]
 
   # Major.minor only (should add .0)
-  run call_pgtle_function parse_version "1.5"
+  run _call_pgtle_function parse_version "1.5"
   assert_success
   [ "$output" = "1.5.0" ]
 
   # Multi-digit version
-  run call_pgtle_function parse_version "10.2.3"
+  run _call_pgtle_function parse_version "10.2.3"
   assert_success
   [ "$output" = "10.2.3" ]
 }
 
 @test "pgtle: parse_version handles versions with suffixes" {
   # Alpha suffix
-  run call_pgtle_function parse_version "1.5.0alpha1"
+  run _call_pgtle_function parse_version "1.5.0alpha1"
   assert_success
   [ "$output" = "1.5.0" ]
 
   # Beta suffix
-  run call_pgtle_function parse_version "2.0beta"
+  run _call_pgtle_function parse_version "2.0beta"
   assert_success
   [ "$output" = "2.0.0" ]
 
   # Dev suffix
-  run call_pgtle_function parse_version "1.2.3dev"
+  run _call_pgtle_function parse_version "1.2.3dev"
   assert_success
   [ "$output" = "1.2.3" ]
 }
 
 @test "pgtle: parse_version rejects invalid versions" {
   # Empty string
-  run call_pgtle_function parse_version ""
+  run _call_pgtle_function parse_version ""
   assert_failure
   assert_contains "Version string is empty"
 
   # Non-numeric
-  run call_pgtle_function parse_version "latest"
+  run _call_pgtle_function parse_version "latest"
   assert_failure
   assert_contains "Cannot parse version string"
 
   # Single number (need at least major.minor)
-  run call_pgtle_function parse_version "5"
+  run _call_pgtle_function parse_version "5"
   assert_failure
   assert_contains "Invalid version format"
 }
 
 @test "pgtle: get_version_dir handles numeric versions" {
   # Version below 1.4.0
-  run call_pgtle_function get_version_dir "1.3.0"
+  run _call_pgtle_function get_version_dir "1.3.0"
   assert_success
   [ "$output" = "pg_tle/1.0.0-1.4.0" ]
 
   # Version at 1.4.0
-  run call_pgtle_function get_version_dir "1.4.0"
+  run _call_pgtle_function get_version_dir "1.4.0"
   assert_success
   [ "$output" = "pg_tle/1.4.0-1.5.0" ]
 
   # Version between 1.4.0 and 1.5.0
-  run call_pgtle_function get_version_dir "1.4.5"
+  run _call_pgtle_function get_version_dir "1.4.5"
   assert_success
   [ "$output" = "pg_tle/1.4.0-1.5.0" ]
 
   # Version at 1.5.0
-  run call_pgtle_function get_version_dir "1.5.0"
+  run _call_pgtle_function get_version_dir "1.5.0"
   assert_success
   [ "$output" = "pg_tle/1.5.0+" ]
 
   # Version above 1.5.0
-  run call_pgtle_function get_version_dir "1.6.0"
+  run _call_pgtle_function get_version_dir "1.6.0"
   assert_success
   [ "$output" = "pg_tle/1.5.0+" ]
 }
 
 @test "pgtle: get_version_dir handles versions with suffixes" {
   # Alpha version below 1.4.0
-  run call_pgtle_function get_version_dir "1.3.0alpha1"
+  run _call_pgtle_function get_version_dir "1.3.0alpha1"
   assert_success
   [ "$output" = "pg_tle/1.0.0-1.4.0" ]
 
   # Alpha version at 1.4.0 (alpha is before release, so < 1.4.0)
-  run call_pgtle_function get_version_dir "1.4.0alpha1"
+  run _call_pgtle_function get_version_dir "1.4.0alpha1"
   assert_success
   [ "$output" = "pg_tle/1.0.0-1.4.0" ]
 
   # Alpha version at 1.5.0 (alpha is before release, so < 1.5.0)
-  run call_pgtle_function get_version_dir "1.5.0alpha1"
+  run _call_pgtle_function get_version_dir "1.5.0alpha1"
   assert_success
   [ "$output" = "pg_tle/1.4.0-1.5.0" ]
 
   # Dev version above 1.5.0
-  run call_pgtle_function get_version_dir "2.0dev"
+  run _call_pgtle_function get_version_dir "2.0dev"
   assert_success
   [ "$output" = "pg_tle/1.5.0+" ]
 }
 
 @test "pgtle: get_version_dir rejects invalid versions" {
   # Empty string
-  run call_pgtle_function get_version_dir ""
+  run _call_pgtle_function get_version_dir ""
   assert_failure
   assert_contains "Version required"
 
   # Non-numeric
-  run call_pgtle_function get_version_dir "latest"
+  run _call_pgtle_function get_version_dir "latest"
   assert_failure
   assert_contains "Cannot parse version string"
 }
 
 @test "pgtle: version_to_number rejects overflow" {
   # Major version overflow (>= 1000)
-  run call_pgtle_function version_to_number "1000.0.0"
+  run _call_pgtle_function version_to_number "1000.0.0"
   assert_failure
   assert_contains "Major version too large"
   assert_contains "max 999"
 
   # Minor version overflow (>= 1000)
-  run call_pgtle_function version_to_number "1.1000.0"
+  run _call_pgtle_function version_to_number "1.1000.0"
   assert_failure
   assert_contains "Minor version too large"
   assert_contains "max 999"
 
   # Patch version overflow (>= 1000)
-  run call_pgtle_function version_to_number "1.5.1000"
+  run _call_pgtle_function version_to_number "1.5.1000"
   assert_failure
   assert_contains "Patch version too large"
   assert_contains "max 999"
@@ -542,19 +542,19 @@ call_pgtle_function() {
 
 @test "pgtle: version_to_number accepts maximum valid values" {
   # Max valid values (999.999.999)
-  run call_pgtle_function version_to_number "999.999.999"
+  run _call_pgtle_function version_to_number "999.999.999"
   assert_success
   [ "$output" = "999999999" ]
 
   # Edge case just below overflow
-  run call_pgtle_function version_to_number "999.999.998"
+  run _call_pgtle_function version_to_number "999.999.998"
   assert_success
   [ "$output" = "999999998" ]
 }
 
 @test "pgtle: get_version_dir propagates overflow errors" {
   # Version overflow should be caught and reported
-  run call_pgtle_function get_version_dir "1000.0.0"
+  run _call_pgtle_function get_version_dir "1000.0.0"
   assert_failure
   assert_contains "Major version too large"
 }

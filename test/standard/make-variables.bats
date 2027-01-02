@@ -33,7 +33,7 @@ setup() {
 
 # Print the sorted names of every variable whose last assignment is in
 # pgxntool/*.mk, from a bare scratch extension that includes base.mk.
-pgxntool_make_variables() {
+_pgxntool_make_variables() {
   local dir="$BATS_TEST_TMPDIR/inventory"
   mkdir -p "$dir/test/sql" "$dir/test/build" "$dir/test/install"
   ln -s "$PGXNREPO" "$dir/pgxntool"
@@ -71,7 +71,7 @@ pgxntool_make_variables() {
   local rel=test/lib/pgxntool-variables.txt
   local list="$TOPDIR/$rel"
   local actual expected
-  actual=$(pgxntool_make_variables)
+  actual=$(_pgxntool_make_variables)
   expected=$(grep -v -e '^#' -e '^[[:space:]]*$' "$list" | awk '{print $2}' | LC_ALL=C sort -u)
 
   # Guard against a vacuous pass if the enumeration itself breaks.
