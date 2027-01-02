@@ -274,6 +274,10 @@ Tests set these automatically (from `tests/helpers.bash`):
 - `validate_exact_distribution_contents()` - Compare distribution against manifest
 - `get_distribution_files()` - Extract file list from distribution
 
+### Helper naming
+
+Never name a test helper `bats_*` or `_bats_*`: bats-core defines functions with those prefixes (for example `bats_trim_filename` in `test/bats/lib/bats-core/tracing.bash`), and it sources those libraries into the test shell before the test file, so a same-named helper overrides bats' own function. Shared helpers in `test/lib/*.bash` have no prefix (`setup_topdir`, `create_env`, `load_test_env` in `test/lib/helpers.bash`). A helper private to one `.bats` file may start with `_` (`_rereg_register` in `test/standard/pgtle-install.bats`, `_force_is` in `test/standard/pgtle-register-function.bats`). This is current practice, not an enforced rule: other `.bats` files define unprefixed helpers too, such as `get_html` in `test/standard/doc.bats`.
+
 ---
 
 ## Common Test Scenarios
