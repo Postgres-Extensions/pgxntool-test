@@ -67,6 +67,10 @@ setup() {
 
   while IFS= read -r version; do
     [ -z "$version" ] && continue
+    # Only the SQL of an old version is installed here; the library stays the newest, so
+    # behavior that changed in the library before 1.1.0 (install_extension adding a second
+    # version) can't be reproduced. CI builds real releases below 1.1.0.
+    [ "$(printf '%s\n%s\n' 1.1.0 "$version" | sort -V | head -1)" = 1.1.0 ] || continue
 
     out -f "Running pgtle-install tests with pg_tle version: $version"
 
@@ -93,6 +97,11 @@ setup() {
       out -f "$output"
     fi
     assert_success "pgtle-install tests failed for pg_tle version $version"
+    # A skipped test passes silently; a targeted run must run everything
+    if echo "$output" | grep -q '^ok .* # skip'; then
+      out -f "$output"
+      fail "pgtle-install tests skipped for pg_tle version $version"
+    fi
 
   done <<< "$versions"
 }

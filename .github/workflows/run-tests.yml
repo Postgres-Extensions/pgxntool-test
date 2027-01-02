@@ -158,3 +158,94 @@ jobs:
           # branch or failing on the detached HEAD state.
           PGXNBRANCH: ${{ inputs.pgxntool-branch }}
         run: make test-all
+
+  # Builds pg_tle from source at an old tag (distro packages only carry the
+  # newest release) and runs the pg_tle suites against it.
+  pgtle-versions:
+    name: 🔌 pg_tle ${{ matrix.pgtle }} on PostgreSQL ${{ matrix.pg }}
+    runs-on: ubuntu-latest
+    container: pgxn/pgxn-tools
+    env:
+      PGXNTOOL_OWNER: ${{ inputs.pgxntool-owner || github.repository_owner }}
+      PGXNTOOL_BRANCH: ${{ inputs.pgxntool-branch }}
+      PGXNTOOL_TEST_OWNER: ${{ inputs.pgxntool-test-owner || github.repository_owner }}
+      PGXNTOOL_TEST_REF: ${{ inputs.pgxntool-test-ref }}
+      PGTLE_TAG: ${{ matrix.pgtle }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {pgtle: v1.0.4, pg: 15}
+          - {pgtle: v1.1.0, pg: 15}
+          - {pgtle: v1.3.4, pg: 16}
+          - {pgtle: v1.4.0, pg: 16}
+          - {pgtle: v1.5.2, pg: 18}
+
+    steps:
+      - name: Start PostgreSQL ${{ matrix.pg }}
+        run: pg-start ${{ matrix.pg }}
+
+      - name: Report CI context
+        run: |
+          echo "=== BRANCHES: pgxntool=${PGXNTOOL_OWNER}/${PGXNTOOL_BRANCH} pgxntool-test=${PGXNTOOL_TEST_OWNER}/${PGXNTOOL_TEST_REF} ==="
+
+      - name: Check out pgxntool-test
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          repository: ${{ inputs.pgxntool-test-owner || github.repository_owner }}/pgxntool-test
+          ref: ${{ inputs.pgxntool-test-ref }}
+          path: pgxntool-test
+          submodules: recursive
+
+      - name: Check out pgxntool
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          repository: ${{ inputs.pgxntool-owner || github.repository_owner }}/pgxntool
+          ref: ${{ inputs.pgxntool-branch }}
+          path: pgxntool
+          submodules: false
+          fetch-depth: 0
+
+      - name: Configure git for CI
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/pgxntool"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/pgxntool-test"
+          git config --global user.email "ci@github-actions"
+          git config --global user.name "GitHub Actions"
+          cd pgxntool
+          git check-ref-format --branch "$PGXNTOOL_BRANCH" >/dev/null 2>&1 || {
+            echo "Invalid branch name: $PGXNTOOL_BRANCH" >&2
+            exit 1
+          }
+          git checkout -B "$PGXNTOOL_BRANCH"
+
+      - name: Install dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq rsync jq ruby
+          gem install asciidoctor --no-document --quiet
+          pgxn install pgtap --sudo
+
+      - name: Build pg_tle ${{ matrix.pgtle }} and preload it
+        working-directory: pgxntool-test
+        run: bin/build-pgtle.sh "$PGTLE_TAG"
+
+      - name: Run pg_tle tests against ${{ matrix.pgtle }}
+        working-directory: pgxntool-test
+        env:
+          PGXNBRANCH: ${{ inputs.pgxntool-branch }}
+        shell: bash
+        run: |
+          set -o pipefail
+          # Only the pg_tle suites; any skip is a failure, since a skipped
+          # suite would pass without having tested this pg_tle version.
+          # A tag can ship a different extension version than its name (tag v1.3.1 ships 1.3.0)
+          version=$(psql -X -tAc "SELECT default_version FROM pg_available_extensions WHERE name = 'pg_tle'")
+          [ -n "$version" ]
+          echo "Testing pg_tle extension version $version (tag $PGTLE_TAG)"
+          psql -X -c "DROP EXTENSION IF EXISTS pg_tle CASCADE"
+          export PGTLE_TARGET_VERSION="$version"
+          test/bats/bin/bats --tap test/standard/pgtle-install.bats test/standard/pgtle-register-function.bats | tee "$RUNNER_TEMP/pgtle-tap.txt"
+          ! grep -q '^ok .* # skip' "$RUNNER_TEMP/pgtle-tap.txt"
